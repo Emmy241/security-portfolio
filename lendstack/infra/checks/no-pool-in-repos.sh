@@ -5,13 +5,22 @@
 
 set -euo pipefail
 
+# Run from anywhere. A missing directory fails, so the check cannot pass by
+# looking in the wrong place.
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
 fail=0
 
-for dir in target-app/src/repositories target-app/src/admin target-app/src/money; do
-  [ -d "$dir" ] || continue
+for dir in repositories admin money webhooks invitations; do
+  dir="target-app/src/$dir"
+  if [ ! -d "$dir" ]; then
+    echo "FAIL: $dir not found" >&2
+    fail=1
+    continue
+  fi
 
-  if grep -rnF 'req.pool.query' "$dir" 2>/dev/null; then
-    echo "FAIL: $dir uses req.pool.query directly (must use req.withTenant)" >&2
+  if grep -rnE '\bpool\.(query|connect)' "$dir" 2>/dev/null; then
+    echo "FAIL: $dir uses the pool directly (must use req.withTenant)" >&2
     fail=1
   fi
 

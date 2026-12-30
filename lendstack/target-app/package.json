@@ -1,13 +1,21 @@
 {
   "name": "lendstack-api",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "src/server.js",
-  "scripts": { "start": "node src/server.js" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/setup-db.js && node --test --test-concurrency=1 --test-reporter=spec test/*.test.js"
+  },
+  "engines": { "node": ">=22" },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^11.4.1",
     "pg": "^8.12.0"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
   }
 }

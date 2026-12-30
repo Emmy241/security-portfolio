@@ -1,6 +1,7 @@
-// Admin routes: export (V-32 fix preserved), search (V-12 SQLi),
-// merchant memos (V-13 stored XSS), and the admin panel HTML.
+// Admin routes: export (V-32 fix), search (V-12 fix), merchant memos and the
+// admin panel (V-13 fix).
 
+const path = require('path');
 const express = require('express');
 const { requireAuth } = require('../auth/middleware');
 const { attachTenant } = require('../tenancy/middleware');
@@ -25,38 +26,42 @@ router.get('/export', requireAuth, attachTenant, async (req, res) => {
   }
 });
 
-// --- Search — V-12: SQLi via string concatenation ---
-// Uses req.withTenant (so RLS scopes the base rows), but the WHERE clause
-// is built by string concatenation. An attacker can break out of the LIKE
-// and inject arbitrary SQL. Time-based blind injection is the cleanest
-// demonstration (doesn't depend on what data RLS exposes).
+// --- Search ---
+// V-12: the search term is a bound parameter, never part of the SQL text.
+// LIKE wildcards in it are escaped, so it matches literally.
+// V-15: a failure returns a generic error. The detail goes to the log.
 router.get('/search', requireAuth, attachTenant, async (req, res) => {
-  const q = req.query.q || '';
+  const q = req.query.q ?? '';
+  if (typeof q !== 'string' || q.length > 100) return res.status(400).json({ error: 'invalid_query' });
   try {
     const rows = await req.withTenant(async (client) => {
-      // V-12: string concatenation — vulnerable to SQLi
-      const sql = `SELECT id, number, amount_cents, status
-                   FROM invoices
-                   WHERE number LIKE '%${q}%'
-                   ORDER BY created_at DESC
-                   LIMIT 50`;
-      const r = await client.query(sql);
+      const r = await client.query(
+        `SELECT id, number, amount_cents, status
+         FROM invoices
+         WHERE tenant_id = $1 AND number LIKE $2
+         ORDER BY created_at DESC
+         LIMIT 50`,
+        [req.user.tenant_id, `%${q.replace(/[\\%_]/g, '\\$&')}%`]
+      );
       return r.rows;
     });
     res.json({ results: rows });
   } catch (e) {
-    // V-15: error message leaked in response (adjacent finding)
-    res.status(500).json({ error: 'search_failed', detail: e.message });
+    log({ sourcetype: 'lendstack:http', event: 'handler.error',
+          request_id: req.id, path: req.path, error: e.code || e.message });
+    res.status(500).json({ error: 'search_failed' });
   }
 });
 
-// --- Merchant memos — V-13: stored XSS ---
-// Content is stored verbatim and returned verbatim. The admin panel
-// (GET /api/v1/admin/panel) renders it with innerHTML — stored XSS.
+// --- Merchant memos ---
+// Content is stored and returned as typed. V-13 is fixed where it is
+// displayed: admin/panel/panel.js renders it as text.
 router.post('/merchants/:merchantId/memos', requireAuth, attachTenant, async (req, res) => {
   const { merchantId } = req.params;
   const { content } = req.body || {};
-  if (!content) return res.status(400).json({ error: 'missing_content' });
+  if (typeof content !== 'string' || !content || content.length > 5000) {
+    return res.status(400).json({ error: 'missing_content' });
+  }
 
   try {
     const memo = await req.withTenant(async (client) => {
@@ -81,9 +86,9 @@ router.get('/merchants/:merchantId/memos', requireAuth, attachTenant, async (req
       const { rows } = await client.query(
         `SELECT id, merchant_id, content, created_at
          FROM merchant_memos
-         WHERE merchant_id = $1
+         WHERE merchant_id = $1 AND tenant_id = $2
          ORDER BY created_at DESC`,
-        [merchantId]
+        [merchantId, req.user.tenant_id]
       );
       return rows;
     });
@@ -93,48 +98,25 @@ router.get('/merchants/:merchantId/memos', requireAuth, attachTenant, async (req
   }
 });
 
-// --- Admin panel HTML — V-13 sink ---
-// Renders memo content with innerHTML. Any script tags or event handlers
-// in the stored content execute in the admin's browser when the panel loads.
-router.get('/panel', (req, res) => {
-  res.type('html').send(`
-<!DOCTYPE html>
-<html>
-<head>
-  <title>LendStack Admin Panel</title>
-  <style>
-    body { font-family: -apple-system, sans-serif; max-width: 900px; margin: 2em auto; padding: 1em; color: #222; }
-    input, button { padding: 0.5em; font-size: 1em; }
-    input { width: 70%; }
-    .memo { border: 1px solid #ddd; border-radius: 6px; padding: 1em; margin: 1em 0; background: #fafafa; }
-    .memo strong { color: #0066cc; }
-    .memo p { margin: 0.5em 0 0 0; }
-    .hint { color: #666; font-size: 0.9em; }
-  </style>
-</head>
-<body>
-  <h1>Admin Panel — Merchant Memos</h1>
-  <p class="hint">Paste an owner JWT to load memos for merchant <strong>acme</strong>.</p>
-  <input id="token" placeholder="JWT">
-  <button onclick="load()">Load Memos</button>
-  <div id="memos"></div>
-  <script>
-    async function load() {
-      const token = document.getElementById('token').value;
-      const res = await fetch('/api/v1/admin/merchants/acme/memos', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
-      if (!res.ok) { document.getElementById('memos').textContent = 'Failed to load.'; return; }
-      const data = await res.json();
-      // V-13: innerHTML with untrusted content — stored XSS fires here
-      document.getElementById('memos').innerHTML = data.memos.map(m =>
-        '<div class="memo"><strong>' + m.merchant_id + '</strong><p>' + m.content + '</p></div>'
-      ).join('');
-    }
-  </script>
-</body>
-</html>
-  `);
+// --- Admin panel ---
+// V-13: scripts and styles only load from this origin. Inline scripts and
+// event handlers do not run, which backs up the text-only rendering.
+const PANEL_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+const PANEL_DIR = path.join(__dirname, 'panel');
+
+router.use('/panel', (req, res, next) => {
+  res.set('Content-Security-Policy', PANEL_CSP);
+  next();
 });
+router.get('/panel', (req, res) => res.sendFile('index.html', { root: PANEL_DIR }));
+router.use('/panel', express.static(PANEL_DIR, { index: false, redirect: false }));
 
 module.exports = router;

@@ -1,9 +1,5 @@
-// Invoice repository. Includes the V-10 fix pattern (tenant filter) but
-// note getInvoiceById still has the original V-10 bug documented in #2 —
-// that finding lives on `main` where migrations aren't applied. Once
-// migrations are applied, RLS catches the missing filter.
-//
-// All queries use req.withTenant so RLS + tenant filter apply.
+// Invoice repository. Every query runs through req.withTenant, so RLS applies,
+// and also filters by tenant_id (V-10).
 
 async function getInvoiceById(req, id) {
   return req.withTenant(async (client) => {
@@ -23,8 +19,10 @@ async function listInvoices(req) {
     const { rows } = await client.query(
       `SELECT id, number, amount_cents, status, due_date
        FROM invoices
+       WHERE tenant_id = $1
        ORDER BY created_at DESC
-       LIMIT 50`
+       LIMIT 50`,
+      [req.user.tenant_id]
     );
     return rows;
   });
@@ -41,8 +39,8 @@ async function createInvoice(req, { account_id, number, amount_cents, currency, 
 
     const { rows } = await client.query(
       `INSERT INTO invoices
-         (tenant_id, account_id, number, amount_cents, currency, due_date)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (id, tenant_id, account_id, number, amount_cents, currency, due_date)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
        RETURNING id, number, amount_cents, currency, status, due_date`,
       [req.user.tenant_id, account_id, number, amount_cents,
        currency || 'USD', due_date || null]

@@ -1,32 +1,31 @@
 const jwt = require('jsonwebtoken');
-const fs = require('fs');
-const path = require('path');
-const { privateKey, publicKey } = require('./keys');
+const { privateKey, publicKey } = require('./config');
 
-function signAccessToken({ user_id, tenant_id, role, email }) {
-  // V-04: 24h access token, no revocation path
+const ISSUER = 'lendstack-api';
+const AUDIENCE = 'lendstack-web';
+const ACCESS_TOKEN_SECONDS = 15 * 60;   // V-04: was 24 hours
+
+function signAccessToken(user) {
   return jwt.sign(
-    { sub: user_id, tenant_id, role, email },
-    privateKey,
     {
-      algorithm: 'RS256',
-      expiresIn: '24h',
-      issuer: 'lendstack-api',
-      audience: 'lendstack-web',
-    }
+      sub: user.id,
+      tenant_id: user.tenant_id,
+      role: user.role,
+      email: user.email,
+      token_version: user.token_version,   // V-04: checked on every request
+    },
+    privateKey,
+    { algorithm: 'RS256', expiresIn: ACCESS_TOKEN_SECONDS, issuer: ISSUER, audience: AUDIENCE }
   );
 }
 
+// V-01: signature and algorithm. V-08: issuer and audience.
 function verifyAccessToken(token) {
-  return jwt.verify(token, publicKey, { algorithms: ['RS256'] });   // secure helper
+  return jwt.verify(token, publicKey, {
+    algorithms: ['RS256'],
+    issuer: ISSUER,
+    audience: AUDIENCE,
+  });
 }
 
-function resolveKey(kid) {
-  // V-02: path.join does not prevent `..` escapes; no basename check.
-  //       kid = "../malicious"  → /app/src/keys/../malicious.pem
-  const keyPath = path.join(__dirname, 'keys', kid + '.pem');
-  if (!fs.existsSync(keyPath)) return publicKey;   // silent fallback
-  return fs.readFileSync(keyPath, 'utf8');
-}
-
-module.exports = { signAccessToken, verifyAccessToken };
+module.exports = { signAccessToken, verifyAccessToken, ACCESS_TOKEN_SECONDS };

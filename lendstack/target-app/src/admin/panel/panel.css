@@ -1,0 +1,7 @@
+body { font-family: -apple-system, sans-serif; max-width: 900px; margin: 2em auto; padding: 1em; color: #222; }
+input, button { padding: 0.5em; font-size: 1em; }
+input { width: 70%; }
+.memo { border: 1px solid #ddd; border-radius: 6px; padding: 1em; margin: 1em 0; background: #fafafa; }
+.memo strong { color: #0066cc; }
+.memo p { margin: 0.5em 0 0 0; }
+.hint { color: #666; font-size: 0.9em; }

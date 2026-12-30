@@ -2,38 +2,40 @@
 # infra/checks/rls-check.sh
 # CI check: fails if tenant isolation invariants are violated.
 #
-# Checks three things on every tenant-scoped table:
+# Looks at every table in the public schema except schema_migrations, so a new
+# table is covered without editing this file.
 #   1. The app role (lendstack_app) does NOT own the table.
-#   2. FORCE ROW LEVEL SECURITY is set.
-#   3. The app role does NOT have BYPASSRLS.
+#   2. ROW LEVEL SECURITY is enabled and FORCED.
+#   3. The table has a tenant_id uuid NOT NULL column (V-31).
+#   4. The app role is not a superuser and does NOT have BYPASSRLS.
 #
 # Exit: 0 = pass, 1 = fail (with violation details on stderr).
 #
-# Run from the lendstack/ directory (uses docker compose exec).
+# Uses the running docker compose stack, or psql with the standard PG*
+# variables when PGHOST is set (as in CI).
 
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 run_sql() {
-  docker compose exec -T postgres psql -U postgres -d lendstack -tA -c "$1"
+  if [ -n "${PGHOST:-}" ]; then
+    psql -X -v ON_ERROR_STOP=1 -d lendstack -tA -c "$1"
+  else
+    docker compose exec -T postgres psql -U postgres -d lendstack -tA -c "$1"
+  fi
 }
 
 fail=0
 failures=()
 
-TENANT_TABLES="'tenants','users','refresh_tokens','accounts','invoices',
-  'loan_applications','transfers','ledger_entries','webhooks',
-  'files','audit_log','support_messages'"
-
-# Check 1: no tenant-scoped table is owned by the app role
-OWNED_BY_APP=$(run_sql "
-  SELECT c.relname
-  FROM pg_class c
+TABLES="FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
   JOIN pg_roles r ON r.oid = c.relowner
-  WHERE n.nspname = 'public' AND c.relkind = 'r'
-    AND r.rolname = 'lendstack_app'
-    AND c.relname IN ($TENANT_TABLES)
-  ORDER BY 1;")
+  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+    AND c.relname <> 'schema_migrations'"
+
+# Check 1: no tenant-scoped table is owned by the app role
+OWNED_BY_APP=$(run_sql "SELECT c.relname $TABLES AND r.rolname = 'lendstack_app' ORDER BY 1;")
 
 if [ -n "$OWNED_BY_APP" ]; then
   fail=1
@@ -43,34 +45,42 @@ if [ -n "$OWNED_BY_APP" ]; then
   done <<< "$OWNED_BY_APP"
 fi
 
-# Check 2: FORCE RLS on every tenant-scoped table with RLS enabled
-NOT_FORCED=$(run_sql "
-  SELECT c.relname
-  FROM pg_class c
-  JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'public' AND c.relkind = 'r'
-    AND c.relrowsecurity = true
-    AND NOT c.relforcerowsecurity
-    AND c.relname IN ($TENANT_TABLES)
-  ORDER BY 1;")
+# Check 2: RLS enabled and forced
+NOT_FORCED=$(run_sql "SELECT c.relname $TABLES
+  AND NOT (c.relrowsecurity AND c.relforcerowsecurity) ORDER BY 1;")
 
 if [ -n "$NOT_FORCED" ]; then
   fail=1
-  failures+=("Tables with RLS but NOT FORCE (owner bypasses policies):")
+  failures+=("Tables without RLS enabled and FORCED:")
   while IFS= read -r t; do
     failures+=("  - $t")
   done <<< "$NOT_FORCED"
 fi
 
-# Check 3: app role must not have BYPASSRLS
-HAS_BYPASS=$(run_sql "
-  SELECT rolname FROM pg_roles
-  WHERE rolname = 'lendstack_app' AND rolbypassrls = true;")
+# Check 3: tenant_id on every table (tenants is keyed by its own id)
+NO_TENANT_ID=$(run_sql "SELECT c.relname $TABLES
+  AND c.relname <> 'tenants'
+  AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                  WHERE a.attrelid = c.oid AND a.attname = 'tenant_id'
+                    AND a.atttypid = 'uuid'::regtype AND a.attnotnull)
+  ORDER BY 1;")
 
-if [ -n "$HAS_BYPASS" ]; then
+if [ -n "$NO_TENANT_ID" ]; then
   fail=1
-  failures+=("Role lendstack_app has BYPASSRLS (should be off):")
-  failures+=("  - lendstack_app")
+  failures+=("Tables without a tenant_id uuid NOT NULL column:")
+  while IFS= read -r t; do
+    failures+=("  - $t")
+  done <<< "$NO_TENANT_ID"
+fi
+
+# Check 4: app role must exist and must not be able to skip RLS
+ROLE_OK=$(run_sql "
+  SELECT 1 FROM pg_roles
+  WHERE rolname = 'lendstack_app' AND NOT rolbypassrls AND NOT rolsuper;")
+
+if [ "$ROLE_OK" != 1 ]; then
+  fail=1
+  failures+=("Role lendstack_app is missing, a superuser or has BYPASSRLS")
 fi
 
 # Report
@@ -80,7 +90,7 @@ if [ "$fail" -eq 1 ]; then
     echo "$line" >&2
   done
   echo "" >&2
-  echo "Apply infra/migrations/001-fix-v30-tenant-ownership.sql to remediate." >&2
+  echo "Run infra/migrate.sh to apply the migrations." >&2
   exit 1
 fi
 
