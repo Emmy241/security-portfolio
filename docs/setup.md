@@ -1,8 +1,7 @@
-# Environment setup notes
+# LendStack setup notes
 
-Running `docker compose up -d` for the first time uncovered a chain of
-environment gotchas. Recorded here so a clone on a fresh machine doesn't
-hit the same walls.
+The setup steps are in the [LendStack README](../lendstack/README.md). This page
+lists problems met along the way and how to fix them.
 
 ## Docker / BuildKit / Bake
 
@@ -16,8 +15,7 @@ hit the same walls.
   (`sudo apt install docker-buildx-plugin`). Verify with
   `docker buildx version`. Fallback: `DOCKER_BUILDKIT=0 docker compose up -d --build`
   (deprecated in Compose v2.39+; internal builder removed in v5).
-- **Verification:** `docker build -t lendstack-api-test ./target-app`
-  should succeed independently of Compose.
+- **Verification:** `docker build ./target-app` should succeed on its own.
 
 ## YAML indentation
 
@@ -26,6 +24,15 @@ hit the same walls.
   read as a top-level key instead of a service under `services:`.
 - **Fix:** indent each service two spaces under `services:`.
 - **Preflight:** `docker compose config --quiet && echo VALID` after every edit.
+
+## Settings and old volumes
+
+- **Symptom:** `required variable POSTGRES_PASSWORD is missing a value`.
+- **Fix:** run `./infra/init-env.sh`. It writes `.env` with random secrets.
+- **Symptom:** `password authentication failed for user "lendstack_app"`.
+- **Cause:** the database volume was created with other passwords. They are
+  only read the first time the volume is set up.
+- **Fix:** `docker compose down -v`, then start again. This deletes the lab data.
 
 ## Port conflicts
 
@@ -53,7 +60,8 @@ hit the same walls.
 
 - **`relrowsecurity = t` but RLS is inert:** the app role is the table
   owner. Without `ALTER TABLE ... FORCE ROW LEVEL SECURITY`, policies do
-  not apply to the owner. This is the planted V-30 condition.
+  not apply to the owner. This is the planted V-30 condition. Migration 001
+  fixes it, and `docker compose up` applies it.
 - **Row counts across tenants:** `SELECT tenant_id, count(*) FROM invoices GROUP BY 1`
-  as `lendstack_app` returns 3 rows (one per tenant). That proves owner
-  bypass. If it returns 1 row, RLS is enforced and V-30 did not take.
+  as `lendstack_app`, with `app.tenant_id` set, returns 1 row on `main`: RLS is
+  enforced. On `vulnerable`, before its migrations, it returns 3 (one per tenant).

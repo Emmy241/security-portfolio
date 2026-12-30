@@ -3,12 +3,27 @@
 | Field | Value |
 |---|---|
 | **ID** | V-06 |
-| **Severity** | Critical (business impact). CVSS 3.1 7.5 for reference: `AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N` |
+| **Severity** | Critical |
+| **CVSS 3.1** | 7.5 High (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`) |
+| **Rating note** | Rated Critical, one band above the score, on business impact (see the severity note). |
 | **CWE** | CWE-540: Inclusion of Sensitive Information in Source Code |
 | **OWASP** | A07:2021: Identification and Authentication Failures |
 | **Component** | `lendstack/.env` |
-| **Status** | Confirmed exploitable |
-| **Introduced** | Commit `c6625f9` (M0, the first working stack). Still tracked today. |
+| **Status** | Fixed on `main`, except old values in Git history. See [Status](#status). |
+| **Introduced** | `82a219c`, the first commit in this repository. The output below shows `c6625f9`, from an earlier history that is not published here. |
+
+## Status
+
+**Branch `main`:** fixed and retested. `.env` is no longer tracked, and the passwords that were also written in `01-roles.sql` are gone. Every secret comes from the environment, and each setup generates its own. The old app password was refused by a database built from this branch (checked by hand). `JWT_SECRET` was never used by the code, so it was removed.
+
+**Not done:** the old values are still in the Git history, on the `vulnerable` branch and in any clone. History was not rewritten. Treat those values as public and never reuse them. There is no secret scan in CI yet.
+
+- **Code:** [`target-app/src/config.js`](../../../lendstack/target-app/src/config.js), [`.env.example`](../../../lendstack/.env.example), [`infra/init-env.sh`](../../../lendstack/infra/init-env.sh), [`infra/postgres/init/01-roles.sql`](../../../lendstack/infra/postgres/init/01-roles.sql)
+- **Tests** in [`target-app/test/setup.test.js`](../../../lendstack/target-app/test/setup.test.js): "V-06: the app refuses to start without DATABASE_URL"; "V-06: database setup refuses to run without role passwords"; "V-06: no .env file is tracked and .env.example holds no values for secrets"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -85,11 +100,13 @@ Order matters: rotate first, because removing the file doesn't un-leak anything.
 
 ## Retest
 
-1. `git ls-files | grep '\.env$'` returns nothing.
-2. `gitleaks detect --log-opts="--all"` reports no secrets in history.
-3. Connecting with the old `lendstack_app` password fails with `password authentication failed`.
-4. The application still starts with the rotated credentials supplied from the environment.
+| Check | Result on `main` |
+|---|---|
+| `git ls-files \| grep '\.env$'` returns nothing | Pass |
+| `gitleaks detect --log-opts="--all"` reports no secrets in history | Not run. It would fail, because history was not purged |
+| Connecting with the old `lendstack_app` password fails with `password authentication failed` | Pass |
+| The application starts with new credentials from the environment | Pass |
 
 ## Note on this lab
 
-LendStack is a deliberately vulnerable reference build, and these credentials exist only in the lab. The file is left in place on purpose so the finding can be reproduced. In a real engagement, step 1 would happen the same day the finding was reported.
+LendStack is a deliberately vulnerable reference build, and these credentials only ever existed in the lab. The file stays on the `vulnerable` branch on purpose so the finding can be reproduced. In a real engagement, step 1 would happen the same day the finding was reported.

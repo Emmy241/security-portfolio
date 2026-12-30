@@ -6,9 +6,11 @@
 | **Target** | [LendStack](../../lendstack/) — multi-tenant fintech/lending SaaS |
 | **Method** | Six trust boundaries identified; STRIDE analysis per boundary |
 | **Status** | Boundaries + STRIDE complete; per-boundary mitigations cross-referenced to findings and migrations |
-| **Last updated** | 2026-10-22 |
+| **Last updated** | 2026-10-22. Mitigation status updated 2026-12-29 for `main` |
 
 ---
+
+> **Reading this now:** the controls and gaps below describe the original code, kept on the `vulnerable` branch. The mitigation columns and "Fixes applied" lines describe `main`.
 
 ## What a trust boundary is, and why this matters
 
@@ -42,11 +44,11 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 **Zone transition:** Internet (attacker-controlled) → Application (trusted enough to execute code, not trusted enough to make authorization decisions).
 
 **Controls present:**
-- JWT signature verification (`jwt.verify` in `auth/middleware.js`)
 - `express.json({ limit: '1mb' })` — request body size limit
 - Password hashing (bcrypt, cost 10)
 
 **Controls absent or insufficient:**
+- JWT signature verification (`auth/middleware.js` used `jwt.decode`, V-01)
 - Rate limiting on `/auth/login`, `/auth/otp`, `/auth/password-reset`
 - Token revocation path (`refresh_tokens.revoked_at` exists but unused)
 - Audience/issuer validation in JWT verify
@@ -56,17 +58,17 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
-| **S**poofing | Forge a JWT to impersonate any user | **V-01** — signature not verified in middleware (used `jwt.decode` instead of `jwt.verify`); also **V-08** — no `aud`/`iss` check allows cross-service token reuse | Critical / Medium | V-01 documented; **V-01-R** (alg confusion) blocked by jsonwebtoken v9 but version-dependent — noted as residual risk |
-| **T**ampering | Modify user data via registration payload | **V-11** — `role` field accepted from `POST /auth/register` body without authorization check | High | Present on `main`; not yet exercised in demo |
+| **S**poofing | Forge a JWT to impersonate any user | **V-01** — signature not verified in middleware (used `jwt.decode` instead of `jwt.verify`); also **V-08** — no `aud`/`iss` check allows cross-service token reuse | Critical / Medium | ✅ V-01 and V-08 fixed. RS256 is pinned, so algorithm confusion no longer depends on the library version |
+| **T**ampering | Modify user data via registration payload | **V-11** — `role` field accepted from `POST /auth/register` body without authorization check | High | ✅ Fixed: registration needs an invitation |
 | **R**epudiation | Deny a login attempt happened | **V-40** — auth failure events log `actor_email` but not always `actor_id` or `tenant_id` | Medium | Present; affects #3's T1110.001 detection accuracy |
-| **I**nformation Disclosure | Learn a user exists via timing / error differences | Login returns generic `invalid_credentials` — good. But **V-20** — password reset returns the token in the response (lab simplification, would be emailed in prod) | Medium | V-20 documented; lab simplification noted |
-| **D**enial of Service | Flood login endpoint to lock out legit users or exhaust resources | **V-16** — no rate limiting on `/auth/login`, `/auth/otp`, `/auth/password-reset` | High | Present; 30× 401 in <1s reproduces |
-| **E**levation of Privilege | Escalate role via mass assignment | **V-11** — same as Tampering | High | Present |
+| **I**nformation Disclosure | Learn a user exists via timing / error differences | Login returns generic `invalid_credentials` — good. But **V-20** — password reset returns the token in the response (lab simplification, would be emailed in prod) | Medium | ✅ V-20 fixed: the token is mailed, expires and works once |
+| **D**enial of Service | Flood login endpoint to lock out legit users or exhaust resources | **V-16** — no rate limiting on `/auth/login`, `/auth/otp`, `/auth/password-reset` | High | ✅ Fixed: rate limits, counted per process |
+| **E**levation of Privilege | Escalate role via mass assignment | **V-11** — same as Tampering | High | ✅ Fixed |
 
 **Findings on this boundary:** V-01, V-03, V-04, V-08, V-11, V-16, V-20
-**Fixes applied:** none on this boundary (V-01 fix is documented in #4, not #1's remediation scope; V-03/V-04/V-16/V-20 are #2/#4 findings)
+**Fixes applied:** all seven, under #2 and #4
 
-**Why this boundary didn't get a "fix" in the architecture review:** The findings here are *application-layer* security issues, and they're documented under the relevant projects (#2, #4). The architecture review's scope is *structural* — trust boundaries between zones, not every application finding. But the model is complete only if it names what crosses each boundary and what's absent. Hence the list.
+**Why these fixes are not described here:** The findings are *application-layer* security issues, and they're documented under the relevant projects (#2, #4). The architecture review's scope is *structural* — trust boundaries between zones, not every application finding. But the model is complete only if it names what crosses each boundary and what's absent. Hence the list.
 
 ---
 
@@ -92,7 +94,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
-| **S**poofing | Assume another tenant's identity via stolen token | V-01 (Client↔API) makes this trivial — but even with valid token, cross-tenant read is the actual exploit | Critical | V-01 documented under #4 |
+| **S**poofing | Assume another tenant's identity via stolen token | V-01 (Client↔API) makes this trivial — but even with valid token, cross-tenant read is the actual exploit | Critical | ✅ V-01 fixed (#4) |
 | **T**ampering | Modify another tenant's rows | **V-30** — RLS bypass permits `UPDATE invoices` on any tenant's rows | Critical | ✅ Fixed via migration 001 |
 | **R**epudiation | Cross-tenant actions not attributed | **V-41** — role changes not audited; cross-tenant writes not distinguishable from legit reads in logs | High | Planned (M4) |
 | **I**nformation Disclosure | Read another tenant's invoices, files, loan applications | **V-10**, **V-30**, **V-31**, **V-32** — every tenant-scoped table leaks | Critical (V-30), High (V-10/V-31/V-32) | ✅ All four fixed via migrations 001 + 004 + code |
@@ -104,7 +106,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 - **V-30** — ownership reassigned to `lendstack_owner`, `FORCE RLS` set, app role gets CRUD only (migration 001)
 - **V-31** — `files.tenant_id` added, backfilled, NOT NULL, column-based RLS policy (migration 004)
 - **V-32** — `exportInvoices` rewritten to use `req.withTenant` + `WHERE tenant_id = $1` (code change, no migration needed)
-- **V-10** — closed *behaviorally* by V-30's fix; the SQL-level fix (adding `WHERE tenant_id = $2` to `getInvoiceById`) is documented in #2's V-10 finding, applied there
+- **V-10** — `getInvoiceById` filters by tenant, and V-30's fix backs it up
 
 **Why this boundary is the flagship of the review:** It's the one that every developer thinks is covered. RLS is on, middleware is wired, policies are correct — and it still leaked. The distance between "looks isolated" and "is isolated" is exactly what an architecture review exists to measure.
 
@@ -131,7 +133,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
-| **S**poofing | Connect as a different DB role | V-06 — credentials in git history (see boundary 6) | Critical | Documented under #4 |
+| **S**poofing | Connect as a different DB role | V-06 — credentials in git history (see boundary 6) | Critical | ⚠️ Removed from the code; old values remain in history |
 | **T**ampering | Modify rows outside the application's intended scope | **V-30** — no table-owner bypass protection means the app role can write to any row | Critical | ✅ Fixed via migration 001 |
 | **R**epudiation | Database-level actions untraceable | **V-42** — `log_connections` off, so connection identity is invisible; **V-41** — table-level audit trail absent | Medium | Planned |
 | **I**nformation Disclosure | Query returns rows the tenant shouldn't see | **V-30**, **V-31** — RLS policy inert; schema missing `tenant_id` column | Critical / High | ✅ Fixed |
@@ -166,15 +168,15 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
-| **S**poofing | Claim another role via mass assignment | **V-11** — `role` from request body at registration | High | Present; fix documented in V-11's finding file |
-| **T**ampering | Modify own or others' role without authorization | **V-11** (above); role-change route planned for M4 with V-41 logging requirement | High | Present |
+| **S**poofing | Claim another role via mass assignment | **V-11** — `role` from request body at registration | High | ✅ Fixed: the invitation sets the role |
+| **T**ampering | Modify own or others' role without authorization | **V-11** (above); role-change route planned for M4 with V-41 logging requirement | High | ✅ V-11 fixed; no role-change route exists |
 | **R**epudiation | Role change with no audit trail | **V-41** — `role.changed` event not emitted (route not built; requirement documented as #3's prerequisite) | High | Planned |
 | **I**nformation Disclosure | See another role's data (e.g., analyst sees owner-only exports) | Export is `requireRole('owner')` — correct at the gate, but **V-32** bypasses the *tenant* check; role gate itself works | — | ✅ (gate is correct; tenant check is boundary 2) |
 | **D**enial of Service | — | Not applicable | — | — |
 | **E**levation of Privilege | Approve own financial transfers | **V-33** — no maker-checker; `created_by == approved_by` succeeds | Critical | ✅ Fixed via migration 003 + app check |
 
 **Findings on this boundary:** V-11, V-33, V-41
-**Fixes applied:** V-33 fixed (migration 003 + `approveTransfer` code + audit event). V-11 and V-41 documented; fixes scoped to #2 and #3 respectively.
+**Fixes applied:** V-33 fixed (migration 003 + `approveTransfer` code + audit event). V-11 fixed under #2. V-41 is open.
 
 **Why this boundary matters as much as boundary 2:** Cross-tenant leaks are external; maker-checker failures are internal. In a lending platform, the internal threat — a single insider moving money — is at least as serious as a cross-tenant read. It's the failure mode that regulators care about most (segregation of duties), and it's the finding that most directly maps to compliance requirements in the eventual compliance overlay.
 
@@ -189,10 +191,9 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 **Controls present:**
 - `mock-llm` runs in the internal Docker network (`lendstack-net`) — not internet-accessible
 - `mailhog` similarly isolated
-- Webhook URLs validated as HTTP/HTTPS (planned)
 
 **Controls absent or broken:**
-- **V-14** (planned M6) — webhook registration allows any URL → SSRF
+- **V-14** — webhook registration allows any URL → SSRF
 - **V-34** (planned M6) — support chatbot forwards full transcript to mock-LLM including any PAN the user typed
 - No outbound-request audit trail (which requests went to which external endpoint, with what payload)
 
@@ -204,13 +205,13 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 | **T**ampering | Attacker modifies webhook response to influence app state | No integrity check on webhook callbacks | — | Planned (M6) |
 | **R**epudiation | Outbound request to external service with no log | No outbound request log; V-34's log-any-forwarding will partially address | Medium | Planned |
 | **I**nformation Disclosure | PAN forwarded to LLM provider | **V-34** — support messages forwarded verbatim to mock-LLM; no scrubbing layer | High | Planned (M6) |
-| **D**enial of Service | App DoS'd by slow external endpoint | No timeout on outbound requests | — | Planned (M6) |
-| **E**levation of Privilege | SSRF — attacker uses webhook URL to reach internal services | **V-14** — webhook URL unrestricted | High | Planned (M6) |
+| **D**enial of Service | App DoS'd by slow external endpoint | No timeout on outbound requests | — | ✅ Webhook checks stop after 5 seconds |
+| **E**levation of Privilege | SSRF — attacker uses webhook URL to reach internal services | **V-14** — webhook URL unrestricted | High | ✅ Fixed: public http(s) destinations only |
 
-**Findings on this boundary:** V-14 (planned), V-34 (planned)
-**Fixes applied:** none yet — the modules (webhooks, LLM chatbot) aren't built. This boundary is documented now because the threat exists before the code does, and knowing it constrains the design.
+**Findings on this boundary:** V-14, V-34 (planned)
+**Fixes applied:** V-14, under #2. V-34 has no code behind it yet: the LLM chatbot isn't built. It is documented now because knowing the threat constrains the design.
 
-**Why it's included despite having no current findings:** The findings are the specific instances; the boundary is the structural concern. An architecture review that omits boundaries with "no current findings" isn't reviewing architecture — it's documenting what happened to be tested. Boundary 5 will have findings in M6; the model is honest about what's coming.
+**Why the chatbot is included before it exists:** The findings are the specific instances; the boundary is the structural concern. An architecture review that omits what isn't built yet only documents what happened to be tested.
 
 ---
 
@@ -222,7 +223,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 **Controls present:**
 - Migrations are versioned and idempotent-ish (single-transaction)
-- `.env.example` documented
+- `.env.example` with blank values (added with the V-06 fix)
 - CI check `rls-check.sh` enforces DB invariants at deploy time
 - Lint check `no-pool-in-repos.sh` enforces code invariants at deploy time
 
@@ -236,10 +237,10 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
-| **S**poofing | Attacker connects to prod using committed credentials | **V-06** — DB credential in git history; verified retrievable via `git log -p -- .env` | Critical | Documented under #4; not remediated in #1's scope |
-| **T**ampering | Unauthorized config change bypasses CI | `rls-check.sh` catches DB config drift; lint catches code-pattern drift; both require CI integration to matter | High | ✅ Checked in CI (manual in lab, automated on real deploys) |
+| **S**poofing | Attacker connects to prod using committed credentials | **V-06** — DB credential in git history; verified retrievable via `git log -p -- .env` | Critical | ⚠️ New setups generate their own secrets; old values remain in history |
+| **T**ampering | Unauthorized config change bypasses CI | `rls-check.sh` catches DB config drift; lint catches code-pattern drift; both require CI integration to matter | High | ✅ Both run in GitHub Actions |
 | **R**epudiation | Config change with no audit trail | Postgres has `pg_stat_activity` but `log_connections` off (V-42); migrations not audit-logged | Medium | Planned |
-| **I**nformation Disclosure | Secrets committed to git | **V-06** — same as above | Critical | Documented |
+| **I**nformation Disclosure | Secrets committed to git | **V-06** — same as above | Critical | ⚠️ As above |
 | **D**enial of Service | Malformed migration breaks prod | Migrations run in transaction; failure rolls back | ✅ mitigated | Single-transaction pattern applied |
 | **E**levation of Privilege | CI role grants itself more DB privilege than needed | `lendstack_owner` created by migration 001 — but the CI role creating it isn't documented | — | Planned |
 
@@ -293,5 +294,5 @@ Three patterns emerge when findings are grouped by boundary rather than by sever
 ## How to use this document
 
 - **For finding files:** each finding cross-references its boundary. When #2, #3, #4 add findings, they reference this model rather than re-deriving where the boundary is.
-- **For the compliance overlay:** each compliance requirement (PCI DSS, GLBA, SOX, ISO) will be mapped to one or more boundaries — e.g., segregation of duties ↔ boundary 4. See `compliance-overlay.md` (in progress).
+- **For the compliance overlay:** each compliance requirement (PCI DSS, GLBA, SOX, ISO) will be mapped to one or more boundaries — e.g., segregation of duties ↔ boundary 4. See [`compliance-overlay.md`](compliance-overlay.md).
 - **For the next remediation cycle:** boundaries with the most planned-but-unbuilt findings (boundary 5, boundary 6's V-42) are where the next review cycle should focus.

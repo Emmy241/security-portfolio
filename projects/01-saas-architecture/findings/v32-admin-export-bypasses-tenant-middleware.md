@@ -5,16 +5,29 @@
 | **ID** | V-32 |
 | **Title** | Bulk export endpoint returns all tenants' invoices: bypasses tenant middleware |
 | **Severity** | High |
-| **CVSS 3.1** | 6.5 (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`) |
+| **CVSS 3.1** | 6.5 Medium (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`) |
+| **Rating note** | Rated High, one band above the score, because one request exports every tenant's invoices. |
 | **CWE** | CWE-863: Incorrect Authorization |
 | **OWASP** | A01:2021: Broken Access Control |
 | **Component** | `target-app/src/admin/export.js` → `exportInvoices`; `GET /api/v1/admin/export` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
 | **Requires** | An authenticated session with `role='owner'` (any tenant) |
 
-**Contents:** [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [The V-32 pattern](#why-this-finding-is-the-v-32-pattern) · [Fix](#fix) · [Verification test](#verification-test) · [Distinction from V-10 and V-31](#distinction-from-v-10-and-v-31) · [Related findings](#related-findings) · [Evidence files](#evidence-files)
+**Contents:** [Status](#status) · [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [The V-32 pattern](#why-this-finding-is-the-v-32-pattern) · [Fix](#fix) · [Verification test](#verification-test) · [Distinction from V-10 and V-31](#distinction-from-v-10-and-v-31) · [Related findings](#related-findings) · [Evidence files](#evidence-files)
 
 ---
+
+## Status
+
+**Branch `main`:** fixed and retested. The export uses `req.withTenant` and filters by tenant.
+
+- **Code:** [`target-app/src/admin/export.js`](../../../lendstack/target-app/src/admin/export.js), [`infra/checks/no-pool-in-repos.sh`](../../../lendstack/infra/checks/no-pool-in-repos.sh)
+- **Tests** in [`target-app/test/architecture.test.js`](../../../lendstack/target-app/test/architecture.test.js): "V-32: the export holds one tenant and needs the owner role"
+- **Tests** in [`target-app/test/setup.test.js`](../../../lendstack/target-app/test/setup.test.js): "V-32: no-pool-in-repos.sh passes from any folder"
+
+**Branch `vulnerable`:** also fixed in the code. The request in the evidence returns 5 invoices there, with or without migrations.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -255,7 +268,5 @@ Taken together, these three findings are the argument for the CI check and lint 
 | File | Shows |
 |---|---|
 | `evidence/v32-cross-tenant-export.json` | The `jq` summary: `{"count": 15, "tenants": [a, b, c]}` |
-| `evidence/v32-raw-response.json` | The full 2969-byte response (raw, unprocessed, for independent review) |
-| `evidence/v32-fixed-export.json` | Post-fix: `{"count": 5, "tenants": [a]}` (captured on `secure-reference` branch) |
-| `evidence/v32-lint-rule-fail.png` | CI failing on `main` (as designed: the lint rule catches the pattern) |
-| `evidence/v32-lint-rule-pass.png` | CI passing on `secure-reference` (pattern removed) |
+
+Listed in an earlier version but not in this repository: `evidence/v32-raw-response.json`, `evidence/v32-fixed-export.json`, `evidence/v32-lint-rule-fail.png`, `evidence/v32-lint-rule-pass.png`.

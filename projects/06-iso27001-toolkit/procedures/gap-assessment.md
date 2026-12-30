@@ -35,13 +35,15 @@ It is a readiness assessment, not a certification audit. Control names are short
 
 Readiness is the total score divided by the maximum possible score for the applicable controls.
 
+> **Update, 2026-12-29:** the LendStack code fixes named below are now on `main` with regression tests, and the checks run in GitHub Actions. The affected rows say so. **Scores and totals have not been re-assessed**, so they still reflect the original review.
+
 ## What to fix first
 
-1. **Prove the authentication fixes.** Token checks, refresh rotation, revocation and the leaked secret (V-01, V-03, V-04, V-06, V-08) affect controls 5.17, 5.26, 8.5 and 8.24.
+1. **Prove the authentication fixes.** Token checks, refresh rotation, revocation and the leaked secret (V-01, V-03, V-04, V-06, V-08) affect controls 5.17, 5.26, 8.5 and 8.24. *Done in the code, with tests. The old secret is still in Git history.*
 2. **Close the LLM data path.** Mask card and personal data before it leaves the platform (V-34; controls 8.11 and 8.12).
 3. **Log and review privileged activity.** Record role changes and database connections, then complete the first access review (V-41, V-42; controls 5.18, 8.2 and 8.15).
 4. **Sign the data processing agreements.** These hold up privacy and supplier controls (R-16; controls 5.20 and 5.34).
-5. **Run the security checks in a pipeline.** The scripts exist but nothing runs them automatically (control 8.29).
+5. **Run the security checks in a pipeline.** *Done: the tests and check scripts run in GitHub Actions* (control 8.29).
 
 There are 20 P1, 25 P2 and 39 P3 actions.
 
@@ -61,7 +63,7 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 |---|---|---|---|---|---|---|
 | A.5.1 | Information security policies | 2 Mostly | Access control, acceptable use and data classification policies | No top-level information security policy signed by leadership. Write and approve one. | P1 | S |
 | A.5.2 | Security roles and responsibilities | 2 Mostly | Owners named in every register; incident response team defined | Roles sit in separate documents. Publish one responsibility matrix. | P3 | S |
-| A.5.3 | Segregation of duties | 2 Mostly | Maker-checker check plus database constraint (V-33) | Transfers covered. Double-spend flaw (V-19) and other high-risk actions still need review. | P1 | M |
+| A.5.3 | Segregation of duties | 2 Mostly | Maker-checker check plus database constraint (V-33) | Transfers covered, and the double-spend flaw (V-19) is fixed and tested. Other high-risk actions still need review. | P1 | M |
 | A.5.4 | Management responsibilities | 1 Partial | CTO owns the roadmap | No record that managers enforce policy. Add to management review. | P3 | S |
 | A.5.5 | Contact with authorities | 2 Mostly | Incident procedure covers regulator notice within 72 hours | No contact list. Add named authorities and how to reach them. | P3 | S |
 | A.5.6 | Contact with special interest groups | 1 Partial | Security advisories planned in risk R-21 | No subscriptions recorded. Join two or three and assign an owner. | P3 | S |
@@ -73,9 +75,9 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | A.5.12 | Classification of information | 3 In place | Four-level policy, applied in the asset register | None. Review yearly. | - | - |
 | A.5.13 | Labelling of information | 1 Partial | Labelling rules in the classification policy | No evidence that AWS tags or document labels are applied. Sample and fix. | P3 | M |
 | A.5.14 | Information transfer | 2 Mostly | Transmission rules by classification level | No transfer agreements with partners. Add to contracts. | P3 | M |
-| A.5.15 | Access control | 2 Mostly | Access control policy; tenant isolation fixed (V-30, V-31, V-32) | Mass assignment (V-11) is documented, not verified as fixed. Fix and retest. | P1 | M |
+| A.5.15 | Access control | 2 Mostly | Access control policy; tenant isolation fixed (V-30, V-31, V-32) | Mass assignment (V-11) is fixed and tested. Re-score. | P1 | M |
 | A.5.16 | Identity management | 3 In place | Unique user identities, no shared accounts | None found. | - | - |
-| A.5.17 | Authentication information | 1 Partial | Password and token rules in policy | Refresh tokens and leaked secret (V-03, V-06) need verified fixes. Rotate and retest. | P1 | M |
+| A.5.17 | Authentication information | 1 Partial | Password and token rules in policy | Refresh tokens (V-03) are fixed and tested. The leaked secret (V-06) is out of the code but still in Git history. Purge it or record the decision, then re-score. | P1 | M |
 | A.5.18 | Access rights | 1 Partial | Quarterly review and one-hour removal in policy | No completed review on file. Run the first one and keep the record. | P1 | S |
 | A.5.19 | Security in supplier relationships | 1 Partial | Vendors listed in the asset register | No due-diligence process. Start with AWS, GitHub and the LLM provider. | P2 | M |
 | A.5.20 | Security in supplier agreements | 1 Partial | Standard contractual clauses noted in the ROPA | Data processing agreements still open (R-16). Sign and file them. | P1 | M |
@@ -84,7 +86,7 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | A.5.23 | Security for use of cloud services | 1 Partial | AWS assets and misconfiguration risk recorded (R-22) | No cloud security standard or exit plan. Write a short baseline. | P2 | M |
 | A.5.24 | Incident management planning | 3 In place | Incident response procedure with roles and severity levels | None. Test it in the tabletop exercise. | - | - |
 | A.5.25 | Assessment of security events | 2 Mostly | Severity table and triage steps | No record of use. Log triage decisions. | P3 | S |
-| A.5.26 | Response to security incidents | 2 Mostly | Five-phase procedure and playbooks | Token revocation (V-04) must work before containment can. Fix and retest. | P1 | M |
+| A.5.26 | Response to security incidents | 2 Mostly | Five-phase procedure and playbooks | Token revocation (V-04) is fixed and tested. Re-score. | P1 | M |
 | A.5.27 | Learning from incidents | 2 Mostly | Post-mortem required within five days | No template or completed example. Add both. | P3 | S |
 | A.5.28 | Collection of evidence | 1 Partial | Audit logs named as the investigation source | No evidence-handling steps. Add storage and custody rules. | P3 | S |
 | A.5.29 | Security during disruption | 1 Partial | Outage risk recorded (R-08) | No plan for keeping controls running during an outage. Add to continuity plan. | P2 | M |
@@ -137,7 +139,7 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | A.8.2 | Privileged access rights | 1 Partial | Least privilege and hardware keys in policy | Role changes are not audited (V-41). Add logging and review. | P1 | M |
 | A.8.3 | Information access restriction | 3 In place | RLS forced on tenant tables and retested (V-30, V-31, V-32) | None found. Keep the RLS check running. | - | - |
 | A.8.4 | Access to source code | 2 Mostly | Private repositories; second approval required in policy | No evidence of branch protection. Turn it on and record it. | P1 | S |
-| A.8.5 | Secure authentication | 1 Partial | Hardware keys required for admins | Token flaws (V-01, V-08) and MFA rollout (R-18) need verified completion. | P1 | M |
+| A.8.5 | Secure authentication | 1 Partial | Hardware keys required for admins | Token flaws (V-01, V-08) are fixed and tested. MFA rollout (R-18) is still open. | P1 | M |
 | A.8.6 | Capacity management | 0 Missing | None | Set usage alerts for the API and database. | P3 | S |
 | A.8.7 | Protection against malware | 1 Partial | Endpoint detection planned (R-11) | Not complete. Finish rollout and test alerts. | P2 | M |
 | A.8.8 | Management of technical vulnerabilities | 1 Partial | 30-day patch target in the roadmap | Scanning still in progress (R-14). Finish and report monthly. | P1 | M |
@@ -156,12 +158,12 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | A.8.21 | Security of network services | 1 Partial | TLS 1.3 required in policy | No record of service security terms. Collect from providers. | P3 | S |
 | A.8.22 | Segregation of networks | 1 Partial | Application and database run as separate services | No network diagram showing separation. Draw and verify it. | P2 | M |
 | A.8.23 | Web filtering | 1 Partial | Malicious sites banned in policy | No technical filter. Add DNS filtering. | P3 | S |
-| A.8.24 | Use of cryptography | 1 Partial | RS256, TLS 1.3 and AES-256 chosen | Key rotation not defined and a secret leaked to Git (V-06). Write key rules. | P1 | M |
+| A.8.24 | Use of cryptography | 1 Partial | RS256, TLS 1.3 and AES-256 chosen | Key rotation not defined. Secrets now come from the environment, but a leaked one is still in Git history (V-06). Write key rules. | P1 | M |
 | A.8.25 | Secure development life cycle | 3 In place | Threat model, versioned fixes and check scripts | None found. | - | - |
 | A.8.26 | Application security requirements | 1 Partial | Requirements implied by the threat model | Not written as acceptance criteria. Add to the backlog template. | P2 | S |
 | A.8.27 | Secure architecture and engineering | 3 In place | Six trust boundaries with STRIDE analysis | None. Update when the design changes. | - | - |
-| A.8.28 | Secure coding | 1 Partial | Injection, XSS and SSRF fixes documented (V-12, V-13, V-14) | Fixes not all shown as retested. Retest and add code rules. | P1 | M |
-| A.8.29 | Security testing in development | 2 Mostly | Penetration test and check scripts | Checks are not yet wired into a pipeline. Add them to CI. | P1 | S |
+| A.8.28 | Secure coding | 1 Partial | Injection, XSS and SSRF fixes documented (V-12, V-13, V-14) | Fixes are retested by the regression suite. Add code rules and re-score. | P1 | M |
+| A.8.29 | Security testing in development | 2 Mostly | Penetration test and check scripts | Tests and check scripts now run in GitHub Actions. Re-score. | P1 | S |
 | A.8.30 | Outsourced development | N/A | All development is in-house | Exclude in the Statement of Applicability, with this reason. | - | - |
 | A.8.31 | Separation of environments | 1 Partial | Local and production environments named | No staging environment described. Define and separate access. | P2 | M |
 | A.8.32 | Change management | 3 In place | Every database fix is a versioned migration | None found. | - | - |

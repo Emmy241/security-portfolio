@@ -2,11 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Severity** | High (CVSS 7.6) |
+| **Severity** | High |
+| **CVSS 3.1** | 7.6 High (`AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:L/A:N`) |
 | **CWE** | CWE-79 — Cross-Site Scripting |
 | **Endpoint** | `POST /api/v1/admin/merchants/:id/memos` (source) / `GET /api/v1/admin/panel` (sink) |
 | **Component** | `target-app/src/admin/routes.js` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
+
+## Status
+
+**Branch `main`:** fixed and retested. Memos are rendered with `textContent`. The page has no inline script or style, and its CSP only allows files from the same origin.
+
+- **Code:** [`target-app/src/admin/panel/panel.js`](../../../lendstack/target-app/src/admin/panel/panel.js), [`target-app/src/admin/routes.js`](../../../lendstack/target-app/src/admin/routes.js)
+- **Tests** in [`target-app/test/webapp.test.js`](../../../lendstack/target-app/test/webapp.test.js): "V-13: a memo with markup is stored as typed and shown as plain text"; "V-13: the panel page has a strict CSP and no inline script or style"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes. It needs migration 005, which creates the memo table.
+
+The rest of this page describes the original code.
 
 ## Summary
 The admin panel renders merchant memos using `innerHTML` without escaping. An attacker can plant a malicious payload in a memo. When an administrator views the panel, the payload executes, allowing the attacker to exfiltrate the administrator's JWT.

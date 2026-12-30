@@ -2,11 +2,24 @@
 
 | Field | Value |
 |---|---|
-| **Severity** | Critical (CVSS 9.8) |
+| **Severity** | Critical |
+| **CVSS 3.1** | 8.8 High (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H`) |
+| **Rating note** | Rated Critical, one band above the score, because the search box reaches the database that holds every tenant's lending data. The earlier score of 9.8 assumed no login, but the endpoint needs one. Integrity is scored on the app role's write privileges; a write was not demonstrated. |
 | **CWE** | CWE-89 — SQL Injection |
 | **Endpoint** | `GET /api/v1/admin/search` |
 | **Component** | `target-app/src/admin/routes.js` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
+
+## Status
+
+**Branch `main`:** fixed and retested. The search term is a bound parameter and LIKE wildcards are escaped. Errors are generic, which also closes V-15.
+
+- **Code:** [`target-app/src/admin/routes.js`](../../../lendstack/target-app/src/admin/routes.js)
+- **Tests** in [`target-app/test/webapp.test.js`](../../../lendstack/target-app/test/webapp.test.js): "V-12: quotes and wildcards are searched for as plain text"; "V-12: search returns matching invoices of the tenant"; "V-15: errors do not carry database details"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes.
+
+The rest of this page describes the original code.
 
 ## Summary
 The admin invoice search endpoint concatenates the user-supplied `q` parameter directly into the SQL query. This allows any authenticated user to execute arbitrary SQL commands, extract sensitive data via error-based oracles, and cause Denial of Service (DoS).

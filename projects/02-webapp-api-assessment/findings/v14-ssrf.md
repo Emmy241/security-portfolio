@@ -2,11 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Severity** | High (CVSS 7.7) |
+| **Severity** | High |
+| **CVSS 3.1** | 7.7 High (`AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N`) |
 | **CWE** | CWE-918 — Server-Side Request Forgery |
 | **Endpoint** | `POST /api/v1/webhooks` |
 | **Component** | `target-app/src/webhooks/routes.js` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
+
+## Status
+
+**Branch `main`:** fixed and retested. Only http and https URLs whose every resolved address is public are accepted. The connection goes to the address that was checked, redirects are not followed and the response body is never read or returned. A separate egress proxy is still worth adding in production. Not tested: registering a real public URL, because the test machine had no direct internet access.
+
+- **Code:** [`target-app/src/webhooks/safe-request.js`](../../../lendstack/target-app/src/webhooks/safe-request.js), [`target-app/src/webhooks/routes.js`](../../../lendstack/target-app/src/webhooks/routes.js)
+- **Tests** in [`target-app/test/webapp.test.js`](../../../lendstack/target-app/test/webapp.test.js): "V-14: internal and non-http destinations are refused, not requested and not stored"; "V-14: only public addresses count as public"; "V-14: a host is refused if any of its addresses is private"; "V-14: the connection uses the checked address, and redirects are not followed"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes.
+
+The rest of this page describes the original code.
 
 ## Summary
 The webhook registration endpoint fetches the user-supplied URL to verify it is reachable. It lacks validation on the scheme, host, or resolved IP. An attacker can force the LendStack server to make requests to internal services, cloud metadata endpoints, and arbitrary network ports.

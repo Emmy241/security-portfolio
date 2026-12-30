@@ -50,7 +50,7 @@ This ROPA documents all processing activities involving personal data. It maps t
 - **Recipients:** OpenAI/Anthropic (via API).
 - **International Transfers:** US (Standard Contractual Clauses in place).
 - **Retention:** 90 days.
-- **Security Measures:** PAN redaction (V-34 fix), TLS 1.3 in transit.
+- **Security Measures:** PAN redaction planned, not built (V-34). TLS 1.3 in transit.
 
 ## 5. Webhook Event Delivery
 - **Purpose:** To notify tenant systems of platform events.
@@ -60,7 +60,7 @@ This ROPA documents all processing activities involving personal data. It maps t
 - **Recipients:** Tenant-configured endpoints.
 - **International Transfers:** Determined by tenant.
 - **Retention:** 30 days (in logs).
-- **Security Measures:** HMAC signatures on payloads, HTTPS only (V-14 fix).
+- **Security Measures:** Destination checks when a webhook is registered (V-14 fix). HMAC signatures planned, not built.
 
 ## 6. Employee HR & Payroll
 - **Purpose:** To manage employment, payroll, and benefits.

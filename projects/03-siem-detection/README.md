@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Detection rules: 3/3 complete with tuning + evidence. IR playbooks + IOC enrichment: in progress. |
+| **Status** | Detection rules, IR playbooks and IOC enrichment script written. Not yet deployed to a live SIEM. |
 | **Platforms** | Splunk (SPL) + Microsoft Sentinel (KQL) |
 | **Data sources** | `lendstack:auth`, `lendstack:admin`, `lendstack:money` |
 | **MITRE coverage** | T1110.001, T1110.003, T1078 |
@@ -136,12 +136,10 @@ Naming the gap is part of the pack. Coverage claims that don't state their gaps 
 |---|---|
 | [`evidence/t1110-rule-match.json`](evidence/t1110-rule-match.json) | T1110.001 rule logic fires on a 30-failure burst (reproduced in `jq`) |
 | [`evidence/t1110-first-burst.txt`](evidence/t1110-first-burst.txt) | Raw log lines from the burst |
-| [`evidence/t1110-v2-fires.json`](evidence/t1110-v2-fires.json) | v2 rule fires on attacker, suppresses service-account FP (side by side) |
-| [`evidence/t1078-rule-match.json`](evidence/t1078-rule-match.json) | T1078 fires on new-IP login + `role.changed` within 15 min |
-| [`evidence/t1110-003-rule-match.json`](evidence/t1110-003-rule-match.json) | T1110.003 fires on 20-email spray from one IP |
-| [`evidence/t1110-003-v1-vs-v2-fires.json`](evidence/t1110-003-v1-vs-v2-fires.json) | v2's avg-per-email cap suppresses the broken-SSO FP that v1 fired on |
 
-Every rule's evidence is reproducible from raw `out.log`; see each rule file's "Validation without a live SIEM" section. No proprietary tooling, no paid tier, no cloud account.
+**Not in this repository:** output for the T1078 and T1110.003 rules, the v1 and v2 comparison for T1110.001, and the 7-day baseline behind the tuning numbers.
+
+Each rule file has commands to reproduce the rule from raw `out.log`; see each rule file's "Validation without a live SIEM" section. No proprietary tooling, no paid tier, no cloud account.
 
 **Not yet captured:** Splunk alert screenshots (visual proof the rules deploy and fire in a live SIEM). This is a known gap; see [What's in progress](#whats-in-progress-honest-scope).
 
@@ -167,14 +165,14 @@ These are the meta-observations the rule files demonstrate. They are worth stati
 
 ## What's in progress (honest scope)
 
-The portfolio description for this project includes IR playbooks and Python IOC enrichment. **They are not yet built.** Current status:
+Current status:
 
 | Deliverable | Status | Notes |
 |---|---|---|
 | 3 detection rules (SPL + KQL) | ✅ Complete | With tuning history + reproducible evidence |
 | V-41 logging fix | ✅ Complete | Documented as T1078 prerequisite |
 | IR playbooks | ✅ Complete | Brute force, valid account, and spraying playbooks created. |
-| Python IOC enrichment | ✅ Complete | Log parser and enrichment script created. |
+| Python IOC enrichment | ✅ Complete | Log parser and enrichment script created. Threat-intel lookups are mocked. |
 | Wireshark traffic analysis | ✅ Complete | Overlaps with #5's traffic-forensics section; cross-referenced. |
 | Splunk saved-search deployment + screenshot | 🚧 Planned | Turn "validated in jq" into "validated in SIEM". |
 
@@ -190,7 +188,7 @@ Full setup (from repo root):
 
 ```bash
 # 1. Bring up LendStack (from #1's setup)
-cd lendstack && docker compose up -d
+cd lendstack && ./infra/init-env.sh && docker compose up -d --build
 
 # 2. Generate a brute-force burst
 for i in $(seq 1 30); do

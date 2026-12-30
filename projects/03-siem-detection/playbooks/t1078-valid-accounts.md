@@ -21,7 +21,7 @@
 - **Out-of-Band Verification:** Call the user directly (using their known phone number, not a number from the suspicious session) to confirm if they performed the action.
 
 ## 3. Containment
-- **Terminate Sessions:** Invalidate all access and refresh tokens for the compromised user. (See V-04 in project #4 — this must be implemented to be effective!).
+- **Terminate Sessions:** Invalidate all access and refresh tokens for the compromised user. (On `main`, raising the user's `token_version` and revoking their refresh tokens does this. See V-04 in project #4.).
 - **Lock Account:** Lock the user account immediately.
 - **Revert Actions:** If the user changed a role or approved a fraudulent transfer, revert it immediately in the database.
 

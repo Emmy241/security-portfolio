@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | 6 deliverables (Roadmap, Risk Register, Asset Register, ROPA, IR Procedure, Policy Set) complete. |
+| **Status** | 7 deliverables (Roadmap, Risk Register, Asset Register, ROPA, IR Procedure, Gap Assessment, Policy Set) complete. |
 | **Context** | A fictional implementation for LendStack — a multi-tenant fintech SaaS platform. |
 | **Standard** | ISO/IEC 27001:2022 (Information Security Management Systems) |
 | **Related** | [#1 (Architecture)](../01-saas-architecture/) (Technical controls) · [#3 (SIEM)](../03-siem-detection/) (Detection controls) |
@@ -27,10 +27,10 @@ The philosophy of this toolkit is **"Living Documentation."**
 
 ## What's in the Toolkit?
 
-This project contains 6 core deliverables, organized into four directories:
+This project contains 7 core deliverables, organized into four directories:
 
 ### 1. The Roadmap (`/roadmap`)
-- **12-Month ISMS Implementation Plan:** A realistic, phased rollout plan. You cannot implement all 93 controls in Annex A on day one. This roadmap explains what to build in Q1 (foundations), Q2 (technical controls), Q3 (vendor/HR), and Q4 (audit prep).
+- **12-Month ISMS Implementation Plan:** A realistic, phased rollout plan. You cannot implement all 93 controls in Annex A on day one. This roadmap explains what to build in Q1 (foundations), Q2 (policies, HR and suppliers), Q3 (technical controls), and Q4 (audit prep).
 
 ### 2. The Registers (`/registers`)
 - **Risk Register (24 entries):** The heart of the ISMS. A comprehensive risk assessment using a formula-driven CIA scoring model.

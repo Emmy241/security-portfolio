@@ -20,7 +20,7 @@
 | ID | Risk Description | Category | Owner | C | I | A | L | Impact | Score | Rating | Treatment Plan | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | R-01 | **Authentication Bypass:** Attacker forges a JWT using `alg:none` or missing signature verification (V-01). | Technical | Sec Lead | 5 | 5 | 5 | 4 | 5 | **20** | **Critical** | Replace `jwt.decode` with `jwt.verify`. Enforce RS256 algorithm. | Mitigated |
-| R-02 | **Credential Leak:** Database passwords committed to Git history (V-06). | Technical | Eng Lead | 5 | 5 | 5 | 3 | 5 | **15** | **High** | Rotate credentials immediately. Purge history via `git-filter-repo`. | Mitigated |
+| R-02 | **Credential Leak:** Database passwords committed to Git history (V-06). | Technical | Eng Lead | 5 | 5 | 5 | 3 | 5 | **15** | **High** | Rotate credentials immediately (done: secrets now come from the environment). Purge history via `git-filter-repo` (not done). | In Progress |
 | R-03 | **Tenant Data Leak:** RLS bypass allows cross-tenant reads (V-30). | Technical | Eng Lead | 5 | 5 | 5 | 3 | 5 | **15** | **High** | Force RLS. Separate app role from table owner. Add CI check. | Mitigated |
 | R-04 | **Financial Fraud:** Insider creates and approves their own transfer (V-33). | Technical | Sec Lead | 1 | 5 | 1 | 3 | 5 | **15** | **High** | Implement maker-checker DB constraint and application logic. | Mitigated |
 | R-05 | **Data Exfiltration:** Stored XSS in admin panel steals admin JWTs (V-13). | Technical | Eng Lead | 5 | 5 | 1 | 3 | 5 | **15** | **High** | Use `textContent` instead of `innerHTML`. Enforce strict CSP. | Mitigated |
@@ -38,7 +38,7 @@
 | R-17 | **Social Engineering:** Attacker calls helpdesk to reset admin password. | Human | HR Lead | 4 | 4 | 4 | 3 | 4 | **12** | **High** | Implement strict identity verification protocol for helpdesk. | Open |
 | R-18 | **Weak Passwords:** Users reuse passwords from breached sites. | Technical | Sec Lead | 4 | 4 | 4 | 4 | 4 | **16** | **High** | Enforce MFA. Check against HaveIBeenPwned API on registration. | In Progress |
 | R-19 | **Lack of Awareness:** Employees do not know how to report an incident. | Human | HR Lead | 2 | 3 | 3 | 3 | 3 | **9** | **Medium** | Publish IR procedure. Annual tabletop exercise. | In Progress |
-| R-20 | **API Abuse:** No rate limits on auth endpoints (V-16). | Technical | Eng Lead | 4 | 4 | 4 | 4 | 4 | **16** | **High** | Implement AWS API Gateway rate limiting. | Mitigated |
+| R-20 | **API Abuse:** No rate limits on auth endpoints (V-16). | Technical | Eng Lead | 4 | 4 | 4 | 4 | 4 | **16** | **High** | Rate limits in the app (done, counted per process). Add AWS API Gateway limits for several instances. | Mitigated |
 | R-21 | **Library Exploit:** Zero-day in JSON Web Token library. | Technical | Eng Lead | 4 | 4 | 4 | 2 | 4 | **8** | **Medium** | Subscribe to GitHub Security Advisories. | Open |
 | R-22 | **Cloud Misconfig:** S3 bucket accidentally made public. | Technical | IT Ops | 5 | 5 | 1 | 2 | 5 | **10** | **High** | Enable AWS Config and GuardDuty. Block public S3. | Mitigated |
 | R-23 | **Regulatory Fine:** PCI DSS non-compliance leads to fines. | Compliance | CTO | 3 | 3 | 1 | 2 | 3 | **6** | **Medium** | Annual PCI scan and ASV certification. | Open |

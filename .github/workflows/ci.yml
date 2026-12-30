@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lendstack:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Throwaway database that only exists for this job.
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ci-only
+    defaults:
+      run:
+        working-directory: lendstack
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: lendstack/target-app/package-lock.json
+      - run: npm ci
+        working-directory: lendstack/target-app
+      - name: Regression tests
+        run: npm test
+        working-directory: lendstack/target-app
+      - name: Tenant isolation check
+        run: ./infra/checks/rls-check.sh
+      - name: No direct pool use check
+        run: ./infra/checks/no-pool-in-repos.sh
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --audit-level=high
+        working-directory: lendstack/target-app
+
+  compose:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: lendstack
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean setup with the documented steps
+        run: |
+          ./infra/init-env.sh
+          docker compose up -d --build api
+          for i in $(seq 1 30); do
+            curl -sf localhost:3000/healthz && break
+            sleep 1
+          done
+          curl -sf -X POST localhost:3000/api/v1/auth/login \
+            -H 'content-type: application/json' \
+            -d '{"email":"owner@acme-lending.test","password":"Password123!"}' > /dev/null
+          ./infra/checks/rls-check.sh
+      - if: failure()
+        run: docker compose logs
+
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-links.py
+      - run: python3 scripts/check-cvss.py

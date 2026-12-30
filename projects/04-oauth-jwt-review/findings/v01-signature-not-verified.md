@@ -5,17 +5,28 @@
 | **ID** | V-01 |
 | **Title** | JWT signature not verified: `jwt.decode` used instead of `jwt.verify` |
 | **Severity** | Critical |
-| **CVSS 3.1** | 9.8 (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`) |
+| **CVSS 3.1** | 9.8 Critical (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`) |
 | **CWE** | CWE-347: Improper Verification of Cryptographic Signature |
 | **OWASP** | A07:2021: Identification and Authentication Failures |
 | **Component** | `target-app/src/auth/middleware.js` → `requireAuth()` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
 | **Discovered** | 2026-10-18 |
 | **Affected endpoints** | All routes behind `requireAuth` (currently `/api/v1/users/me`; growing as M3–M6 land) |
 
-**Contents:** [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Related observation: algorithm confusion](#related-observation-algorithm-confusion-blocked-on-current-library) · [Notes for the auditor](#notes-for-the-auditor) · [Evidence files](#evidence-files)
+**Contents:** [Status](#status) · [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Related observation: algorithm confusion](#related-observation-algorithm-confusion-blocked-on-current-library) · [Notes for the auditor](#notes-for-the-auditor) · [Evidence files](#evidence-files)
 
 ---
+
+## Status
+
+**Branch `main`:** fixed and retested. `requireAuth` verifies the signature with RS256 only. The related unused key lookup, V-02 in the code comments, was removed.
+
+- **Code:** [`target-app/src/auth/middleware.js`](../../../lendstack/target-app/src/auth/middleware.js), [`target-app/src/jwt.js`](../../../lendstack/target-app/src/jwt.js)
+- **Tests** in [`target-app/test/auth.test.js`](../../../lendstack/target-app/test/auth.test.js): "V-01: a token with a changed signature is rejected"; "V-01: an unsigned token is rejected"; "login works and the token identifies the user"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -256,7 +267,7 @@ Both checks are needed, and they must be run independently.
 
 | File | Shows |
 |---|---|
-| `evidence/v01-forged-header.txt` | Decoded header proving `alg: none` |
 | `evidence/v01-cross-tenant-response.json` | HTTP 200 response with Beta Credit's user record |
-| `evidence/v01-no-denial.log` | Absence of `auth.denied` in `lendstack:auth` for the forged request |
 | `evidence/v01-confusion-blocked.png` | The two `auth.denied` reasons observed while investigating the blocked variant |
+
+Listed in an earlier version but not in this repository: `evidence/v01-no-denial.log`. `evidence/v01-forged-header.txt` is here but empty; the decoded header is quoted above.

@@ -2,11 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Severity** | Medium (CVSS 6.5) |
+| **Severity** | Medium |
+| **CVSS 3.1** | 6.5 Medium (`AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N`) |
 | **CWE** | CWE-613 — Insufficient Session Expiration |
 | **Endpoint** | `POST /api/v1/auth/login` |
 | **Component** | `target-app/src/jwt.js` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
+
+## Status
+
+**Branch `main`:** fixed and retested. Access tokens last 15 minutes and carry a `token_version` that is checked against the database on every request. `POST /auth/logout` and a password change raise it, which signs the user out on every device. No denylist is needed.
+
+- **Code:** [`target-app/src/auth/middleware.js`](../../../lendstack/target-app/src/auth/middleware.js), [`target-app/src/auth/routes.js`](../../../lendstack/target-app/src/auth/routes.js), [`target-app/src/jwt.js`](../../../lendstack/target-app/src/jwt.js), [`infra/migrations/008-fix-v03-v04-v20-sessions.sql`](../../../lendstack/infra/migrations/008-fix-v03-v04-v20-sessions.sql)
+- **Tests** in [`target-app/test/auth.test.js`](../../../lendstack/target-app/test/auth.test.js): "V-04: access tokens last 15 minutes and an expired one is rejected"; "V-04: logout revokes access and refresh tokens at once"; "V-04: a role change in the database applies to tokens already issued"
+
+**Branch `vulnerable`:** still open. That branch keeps the code this finding describes.
+
+The rest of this page describes the original code.
 
 ## Summary
 

@@ -5,15 +5,28 @@
 | **ID** | V-30 |
 | **Title** | App role owns RLS-enabled tables → RLS silently bypassed |
 | **Severity** | Critical |
-| **CVSS 3.1** | 8.1 (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N`) |
+| **CVSS 3.1** | 8.1 High (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N`) |
+| **Rating note** | Rated Critical, one band above the score, because it disables tenant isolation on every table at once. |
 | **CWE** | CWE-284: Improper Access Control |
 | **Component** | `infra/postgres/init/02-schema.sql`, `03-rls.sql` |
-| **Status** | Confirmed. Every tenant-scoped table affected. |
+| **Status** | Fixed on `main`. See [Status](#status). |
 | **Category** | Infrastructure / database-layer tenant isolation |
 
-**Contents:** [Summary](#summary) · [Impact](#impact) · [Reproduction](#reproduction) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why this finding matters most](#why-this-finding-matters-more-than-the-sum-of-the-others) · [Evidence files](#evidence-files)
+**Contents:** [Status](#status) · [Summary](#summary) · [Impact](#impact) · [Reproduction](#reproduction) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why this finding matters most](#why-this-finding-matters-more-than-the-sum-of-the-others) · [Evidence files](#evidence-files)
 
 ---
+
+## Status
+
+**Branch `main`:** fixed and retested. Migration 001 moved ownership and forced RLS. Migration 009 adds RLS to `tenants`, which 001 had missed. `docker compose up` applies them before the API starts.
+
+- **Code:** [`infra/migrations/001-fix-v30-tenant-ownership.sql`](../../../lendstack/infra/migrations/001-fix-v30-tenant-ownership.sql), [`infra/migrations/009-tenants-rls.sql`](../../../lendstack/infra/migrations/009-tenants-rls.sql), [`infra/checks/rls-check.sh`](../../../lendstack/infra/checks/rls-check.sh)
+- **Tests** in [`target-app/test/architecture.test.js`](../../../lendstack/target-app/test/architecture.test.js): "V-30: the app role sees one tenant, or nothing when no tenant is set"; "V-30: the app role cannot write a row for another tenant"
+- **Tests** in [`target-app/test/setup.test.js`](../../../lendstack/target-app/test/setup.test.js): "V-30, V-31: rls-check.sh fails when a table is added without isolation"
+
+**Branch `vulnerable`:** open until migrations 001 to 005 are applied by hand.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -156,7 +169,10 @@ Doing them in the opposite order (fixing every route and leaving V-30) is the ex
 | File | Shows |
 |---|---|
 | `evidence/before/rls-bypass.png` | 3-row cross-tenant query, pre-fix |
+| `evidence/before/ci-check-fail.txt` | `rls-check.sh` failing before the migrations |
+| `evidence/after/v30-query.txt` | 1-row query after the fix |
+| `evidence/after/v30-ownership.txt` | Tables owned by `lendstack_owner` with RLS forced |
+| `evidence/after/ci-check-pass.txt` | `rls-check.sh` passing after the migrations |
 | `evidence/before/rls-ownership.png` | Ownership table showing the app role owns all tables |
-| `evidence/after/rls-bypass.png` | 1-row query, post-fix (on `secure-reference` branch) |
-| `evidence/after/ci-check-fail.png` | CI check failing on `main` (as designed) |
-| `evidence/after/ci-check-pass.png` | Same CI check passing on `secure-reference` |
+
+Listed in an earlier version but not in this repository: `evidence/after/rls-bypass.png`, `evidence/after/ci-check-fail.png`, `evidence/after/ci-check-pass.png`.

@@ -5,16 +5,29 @@
 | **ID** | V-33 |
 | **Title** | Transfer approval has no maker-checker enforcement: self-approval permitted |
 | **Severity** | Critical |
-| **CVSS 3.1** | 8.1 (`AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N`) |
+| **CVSS 3.1** | 6.5 Medium (`AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N`) |
+| **Rating note** | Rated Critical, two bands above the score, because one insider can move money alone. The earlier score of 8.1 did not match this vector. |
 | **CWE** | CWE-863: Incorrect Authorization |
 | **OWASP** | A01:2021: Broken Access Control |
 | **Component** | `target-app/src/money/transfers.js` → `approveTransfer`; `POST /api/v1/transfers/:id/approve` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
 | **Requires** | An authenticated session with transfer-approval permission (any tenant) |
 
-**Contents:** [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why Critical](#why-v-33-is-critical-while-v-31v-32-are-high) · [Compliance implications](#compliance-implications) · [Related findings](#related-findings) · [Detection opportunity](#detection-opportunity) · [Evidence files](#evidence-files)
+**Contents:** [Status](#status) · [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why Critical](#why-v-33-is-critical-while-v-31v-32-are-high) · [Compliance implications](#compliance-implications) · [Related findings](#related-findings) · [Detection opportunity](#detection-opportunity) · [Evidence files](#evidence-files)
 
 ---
+
+## Status
+
+**Branch `main`:** fixed and retested. The API refuses self-approval with 403 and logs it. A database constraint refuses it on any other path.
+
+- **Code:** [`target-app/src/money/transfers.js`](../../../lendstack/target-app/src/money/transfers.js), [`infra/migrations/003-fix-v33-maker-checker.sql`](../../../lendstack/infra/migrations/003-fix-v33-maker-checker.sql)
+- **Tests** in [`target-app/test/architecture.test.js`](../../../lendstack/target-app/test/architecture.test.js): "V-33: the creator cannot approve a transfer, in the API or the database"
+- **Tests** in [`target-app/test/webapp.test.js`](../../../lendstack/target-app/test/webapp.test.js): "transfers: one user creates and another approves"
+
+**Branch `vulnerable`:** the API check is there too, so self-approval returns 403. Only the database constraint is missing until migration 003 is applied.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -323,6 +336,7 @@ Detection of the *attempt* is often more valuable than detection of the *success
 |---|---|
 | `evidence/v33-self-approval.txt` | The `204` response and transfer ID from the exploit |
 | `evidence/v33-db-state.txt` | Database query showing `self_approved = t` |
-| `evidence/v33-fixed-self-approval.json` | `403` after fix (verification) |
-| `evidence/v33-fixed-other-approve.json` | `204` from a different user (positive case) |
-| `evidence/v33-constraint-violation.txt` | The Postgres error from a direct `UPDATE transfers SET approved_by = created_by`, proving the DB constraint |
+| `evidence/after/v33-fix-verification.txt` | After the fix: 403 for the creator, 204 for another user, denial logged |
+| `evidence/after/v33-constraint-violation.txt` | After the fix: the database refuses a direct self-approval update |
+
+Listed in an earlier version but not in this repository: `evidence/v33-fixed-self-approval.json`, `evidence/v33-fixed-other-approve.json`.

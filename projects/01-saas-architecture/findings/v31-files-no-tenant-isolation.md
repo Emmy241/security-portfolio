@@ -5,16 +5,28 @@
 | **ID** | V-31 |
 | **Title** | `files` table has no `tenant_id`: cross-tenant metadata and path disclosure |
 | **Severity** | High |
-| **CVSS 3.1** | 6.5 (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`) |
+| **CVSS 3.1** | 6.5 Medium (`AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`) |
+| **Rating note** | Rated High, one band above the score, because the files are another company's contracts and tax forms. |
 | **CWE** | CWE-284: Improper Access Control |
 | **Component** | `infra/postgres/init/02-schema.sql` (`files` table), `target-app/src/repositories/files.js` |
 | **Endpoint** | `GET /api/v1/files/:id` |
-| **Status** | Confirmed exploitable |
+| **Status** | Fixed on `main`. See [Status](#status). |
 | **Requires** | An authenticated session (any tenant, any role) |
 
-**Contents:** [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why V-31 is distinct](#why-v-31-is-distinct-from-v-10-and-v-32) · [Related findings](#related-findings) · [Evidence files](#evidence-files)
+**Contents:** [Status](#status) · [Summary](#summary) · [Evidence](#evidence) · [Root cause](#root-cause) · [Fix](#fix) · [Verification test](#verification-test) · [Why V-31 is distinct](#why-v-31-is-distinct-from-v-10-and-v-32) · [Related findings](#related-findings) · [Evidence files](#evidence-files)
 
 ---
+
+## Status
+
+**Branch `main`:** fixed and retested. `files` has its own `tenant_id`, an RLS policy on it, and a query filter. `rls-check.sh` now also fails on any table without the column.
+
+- **Code:** [`infra/migrations/004-fix-v31-files-tenant-id.sql`](../../../lendstack/infra/migrations/004-fix-v31-files-tenant-id.sql), [`target-app/src/repositories/files.js`](../../../lendstack/target-app/src/repositories/files.js)
+- **Tests** in [`target-app/test/architecture.test.js`](../../../lendstack/target-app/test/architecture.test.js): "V-31: a file is visible to its own tenant only"
+
+**Branch `vulnerable`:** the missing column is there until migration 004 is applied, but the query already expects it. Before the migration the endpoint returns 500, not another tenant's file.
+
+The rest of this page describes the original code.
 
 ## Summary
 
@@ -257,8 +269,5 @@ V-31 is the only one that requires a **schema migration**. V-10 and V-32 are fix
 | File | Shows |
 |---|---|
 | `evidence/v31-cross-tenant-file.json` | 200 response with Beta's file metadata and storage path |
-| `evidence/v31-own-tenant-file.json` | 200 response with Acme's file (positive case, for post-fix comparison) |
-| `evidence/v31-fixed-cross-tenant.json` | 404 after fix (verification) |
-| `evidence/v31-fixed-own-tenant.json` | 200 after fix (verification) |
-| `evidence/v31-schema-before.txt` | `\d files` showing the missing `tenant_id` column |
-| `evidence/v31-schema-after.txt` | `\d files` after the migration, showing the column present and indexed |
+
+Listed in an earlier version but not in this repository: `evidence/v31-own-tenant-file.json`, `evidence/v31-fixed-cross-tenant.json`, `evidence/v31-fixed-own-tenant.json`, `evidence/v31-schema-before.txt`, `evidence/v31-schema-after.txt`.
