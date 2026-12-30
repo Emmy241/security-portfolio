@@ -1,5 +1,9 @@
 # Environment setup notes
 
+> [!WARNING]
+> **This branch is deliberately insecure. Never deploy it. Run it on your own machine only.**
+> It keeps the original version of LendStack for learning, with known secrets and open vulnerabilities. The fixed version is on [`main`](https://github.com/Emmy241/security-portfolio/tree/main).
+
 Running `docker compose up -d` for the first time uncovered a chain of
 environment gotchas. Recorded here so a clone on a fresh machine doesn't
 hit the same walls.

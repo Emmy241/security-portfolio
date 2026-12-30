@@ -1,5 +1,13 @@
 # Security Engineering Portfolio
 
+> [!WARNING]
+> **This branch is deliberately insecure. Never deploy it. Run it on your own machine only.**
+> It keeps the original version of LendStack for learning, with known secrets and open vulnerabilities. The fixed version is on [`main`](https://github.com/Emmy241/security-portfolio/tree/main).
+
+[What is still open here, and how to run it](./lendstack/README.md) · [Every change made to fix it](https://github.com/Emmy241/security-portfolio/compare/vulnerable...main)
+
+Apart from this notice and the LendStack README, the pages on this branch are as first published. Where they mention a `secure-reference` branch, the fixed version is now `main`.
+
 Welcome to my security engineering portfolio. This repository contains six end-to-end projects that demonstrate my ability to design, build, attack, defend, and govern secure systems.
 
 ## The Worked Example: LendStack
