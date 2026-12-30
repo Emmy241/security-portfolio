@@ -39,7 +39,7 @@ This project contains 6 core deliverables, organized into four directories:
 
 ### 3. The Procedures (`/procedures`)
 - **Incident Response Procedure:** Aligned with ISO 27035, detailing the lifecycle of an incident from detection (tying back to #3's SIEM) to post-mortem.
-- **Gap Assessment Matrix:** A sample assessment showing how LendStack measures against Annex A today.
+- **[Gap Assessment Matrix](./procedures/gap-assessment.md):** All 93 Annex A controls scored against the evidence in this repository, with priorities, effort and a 90-day plan.
 
 ### 4. The Policies (`/policies`)
 - **Access Control Policy:** Tied to the maker-checker (V-33) and RLS (V-30) fixes from #1.

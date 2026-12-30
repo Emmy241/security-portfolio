@@ -5,7 +5,7 @@
 | **Document Owner** | HR Lead / CTO |
 | **Version** | 1.0 |
 | **Review Cycle** | Annually |
-| **ISO 27001 Reference** | Annex A.8 (Asset Management) |
+| **ISO 27001 Reference** | ISO/IEC 27001:2022 Annex A: A.5.10, A.6.7, A.8.1, A.8.19 |
 
 ## 1. Purpose
 This policy defines the acceptable use of LendStack's information assets, including laptops, mobile devices, software, and customer data. It protects the company and its customers from security risks caused by careless or malicious employee behavior.

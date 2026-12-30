@@ -5,7 +5,7 @@
 | **Document Owner** | Security Lead |
 | **Version** | 1.0 |
 | **Review Cycle** | Annually |
-| **ISO 27001 Reference** | Annex A.8.2 (Information Classification) |
+| **ISO 27001 Reference** | ISO/IEC 27001:2022 Annex A: A.5.12, A.5.13, A.8.10 |
 
 ## 1. Purpose
 This policy establishes a framework for classifying LendStack data based on its sensitivity. It ensures that all employees understand how to handle data appropriately, reducing the risk of unauthorized disclosure, modification, or destruction.

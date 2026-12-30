@@ -5,7 +5,7 @@
 | **Document Owner** | CTO |
 | **Version** | 1.0 |
 | **Review Cycle** | Annually |
-| **ISO 27001 Reference** | Annex A.9 (Access Control) |
+| **ISO 27001 Reference** | ISO/IEC 27001:2022 Annex A: A.5.15, A.5.18, A.8.2, A.8.3, A.8.5 |
 
 ## 1. Purpose
 This policy defines the rules for accessing LendStack systems, applications, and data. It ensures that access is granted based on business needs, follows the principle of least privilege, and prevents unauthorized access.

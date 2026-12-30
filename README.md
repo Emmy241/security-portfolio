@@ -34,7 +34,7 @@ Architected a simulated corporate network (Sysmon, Windows Event Logs, Auditd). 
 
 ### [6. ISO 27001:2022 Implementation Toolkit](./projects/06-iso27001-toolkit/)
 *Governance, Risk & Compliance*
-Built a complete ISMS package from a blank page. Includes a 12-month roadmap, a 24-entry risk register, a 43-asset register, a GDPR Article 30 ROPA, an Incident Response procedure, and a foundational policy set.
+Built a complete ISMS package from a blank page. Includes a 12-month roadmap, a 24-entry risk register, a 43-asset register, a GDPR Article 30 ROPA, an Incident Response procedure, a foundational policy set, and a scored gap assessment covering all 93 Annex A controls.
 
 ## Technical Stack Used
 - **Offensive:** Burp Suite, SQLMap, Nmap, Kali Linux, Python.
@@ -46,7 +46,4 @@ Built a complete ISMS package from a blank page. Includes a 12-month roadmap, a 
 
 These are reference builds, not client work. LendStack and its data are fictional, and its vulnerabilities are planted on purpose so each finding can be reproduced.
 
-Built by Emmanuel Ajayi, founder of [Tenitty](https://tenitty.com), an independent security consultancy for SaaS, fintech and AI products. The [sample Security Blueprint report](https://tenitty.com/security-blueprint#sample-report) is written from this LendStack work.
-
-- **Website:** [tenitty.com](https://tenitty.com)
-- **Email:** [hello@tenitty.com](mailto:hello@tenitty.com)
+Built by Emmanuel Ajayi, an independent security consultant working on SaaS, fintech and AI products.
