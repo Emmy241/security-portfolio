@@ -80,5 +80,5 @@ All fixes are applied on the `secure-reference` migrations (except V-13 and V-14
 ## Related projects
 
 - **[#1 — Secure Multi-Tenant SaaS Architecture](../01-saas-architecture/):** The architecture lens. V-30, V-31, V-32, and V-33 are documented there. They explain why V-10 is possible, and they are fixed via database migrations.
-- **[#3 — SIEM Detection Engineering](../03-siem-detection/):** The detection rules that would alert on V-12 (SQLi) and V-11 (privilege escalation).
+- **[#3 — SIEM Detection Engineering](https://github.com/Emmy241/security-portfolio/tree/main/projects/03-siem-detection):** The detection rules that would alert on V-12 (SQLi) and V-11 (privilege escalation).
 - **[#4 — OAuth & JWT Review](../04-oauth-jwt-review/):** The auth-layer findings (V-01, V-03, V-06) that made V-13's session hijacking possible.

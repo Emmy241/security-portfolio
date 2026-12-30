@@ -81,4 +81,4 @@ The fixes for these findings are documented in each finding file. In summary:
 
 - **[#1 — Secure Multi-Tenant SaaS Architecture](../01-saas-architecture/):** The architecture lens. V-30 (RLS bypass) matters here because even if V-01 is fixed and a user is authenticated correctly, the DB still allows cross-tenant reads.
 - **[#2 — Web Application & API Security Assessment](../02-webapp-api-assessment/):** The exploitation lens. V-13 (Stored XSS) exfiltrates the JWT that this review found cannot be revoked. V-11 (Mass Assignment) bypasses the auth check differently, but achieves the same result.
-- **[#3 — SIEM Detection Engineering](../03-siem-detection/):** The detection lens. V-01 and V-11 are both detectable via `lendstack:auth` event anomalies (e.g., `login.success` for a user that doesn't exist).
+- **[#3 — SIEM Detection Engineering](https://github.com/Emmy241/security-portfolio/tree/main/projects/03-siem-detection):** The detection lens. V-01 and V-11 are both detectable via `lendstack:auth` event anomalies (e.g., `login.success` for a user that doesn't exist).
