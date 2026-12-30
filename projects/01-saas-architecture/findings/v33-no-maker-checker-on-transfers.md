@@ -285,7 +285,7 @@ V-33 is an **integrity** finding on a financial control. A transfer that moves m
 - A loss of funds (real, not virtual)
 - A reputational incident (customers and regulators)
 - Potentially a criminal matter (the insider committed fraud, and the platform failed to detect the control gap)
-- A compliance failure (segregation of duties is table stakes for PCI DSS 6.4.2, GLBA 314.4(c), and SOX ITGC)
+- A compliance failure (segregation of duties is a basic expectation under SOX ITGC and ISO 27001 A.5.3)
 
 The CVSS score reflects this: `C:N/I:H/A:N`, with no confidentiality or availability impact but **High integrity impact**. That's the difference between "someone read what they shouldn't have" and "someone moved the money."
 
@@ -297,11 +297,9 @@ This finding is documented separately in #1's compliance mapping, but it is wort
 
 | Standard | Requirement | How V-33 violates it |
 |---|---|---|
-| **PCI DSS 4.0, 6.4.2** | "Deploy an automated technical solution that detects and prevents web-based attacks" (controls on payment page scripts) | Indirect: self-approval permits any transfer, including those that move payment data to attacker-controlled accounts |
-| **GLBA, 314.4(c)(3)** | "Encrypt all customer information in transit and at rest" (access controls to financial records) | Segregation of duties on financial actions is a required access control |
+| **GLBA, 314.4(c)(1)** | Access controls on customer information | Supporting: limits what one authorised user can do alone |
 | **SOX ITGC, Change Management** | Segregation of duties for financial-authorization changes | Maker-checker on financial movements is the operative SOX control in a lending platform |
 | **ISO 27001:2022, A.5.3** | Segregation of duties | Direct violation: the same role can be maker and checker |
-| **ISO 27001:2022, A.5.5** | Contact with authorities | **Post-incident:** if an insider extracts funds via self-approval, this becomes the notification pathway |
 
 The mapping matters for #1 because it converts an "architectural finding" into a "control gap with external consequences." A portfolio reader who is a security auditor sees V-33 and knows exactly why it's Critical without needing further explanation.
 

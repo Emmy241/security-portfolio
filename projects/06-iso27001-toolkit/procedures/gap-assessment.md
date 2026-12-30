@@ -41,7 +41,7 @@ Readiness is the total score divided by the maximum possible score for the appli
 
 1. **Prove the authentication fixes.** Token checks, refresh rotation, revocation and the leaked secret (V-01, V-03, V-04, V-06, V-08) affect controls 5.17, 5.26, 8.5 and 8.24. *Done in the code, with tests. The old secret is still in Git history.*
 2. **Close the LLM data path.** Mask card and personal data before it leaves the platform (V-34; controls 8.11 and 8.12).
-3. **Log and review privileged activity.** Record role changes and database connections, then complete the first access review (V-41, V-42; controls 5.18, 8.2 and 8.15).
+3. **Log and review privileged activity.** Record role changes and database connections, then complete the first access review (V-41, V-42; controls 5.18, 8.2 and 8.15). *Role changes are now recorded. The other two are still to do.*
 4. **Sign the data processing agreements.** These hold up privacy and supplier controls (R-16; controls 5.20 and 5.34).
 5. **Run the security checks in a pipeline.** *Done: the tests and check scripts run in GitHub Actions* (control 8.29).
 
@@ -136,7 +136,7 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | Control | Name | Score | Evidence | Gap and next step | Priority | Effort |
 |---|---|---|---|---|---|---|
 | A.8.1 | User endpoint devices | 2 Mostly | Encryption, patching and lock rules | Endpoint detection still in progress (R-11). Finish rollout. | P2 | M |
-| A.8.2 | Privileged access rights | 1 Partial | Least privilege and hardware keys in policy | Role changes are not audited (V-41). Add logging and review. | P1 | M |
+| A.8.2 | Privileged access rights | 1 Partial | Least privilege and hardware keys in policy | Role changes were not audited (V-41, since fixed). Add a regular review. | P1 | M |
 | A.8.3 | Information access restriction | 3 In place | RLS forced on tenant tables and retested (V-30, V-31, V-32) | None found. Keep the RLS check running. | - | - |
 | A.8.4 | Access to source code | 2 Mostly | Private repositories; second approval required in policy | No evidence of branch protection. Turn it on and record it. | P1 | S |
 | A.8.5 | Secure authentication | 1 Partial | Hardware keys required for admins | Token flaws (V-01, V-08) are fixed and tested. MFA rollout (R-18) is still open. | P1 | M |
@@ -149,7 +149,7 @@ There are 20 P1, 25 P2 and 39 P3 actions.
 | A.8.12 | Data leakage prevention | 1 Partial | Cross-tenant file leak fixed (V-31) | LLM data path still open (V-34). Fix alongside 8.11. | P1 | M |
 | A.8.13 | Information backup | 2 Mostly | Daily backups with quarterly restore tests (R-15) | No restore record on file. Keep evidence of the last test. | P2 | S |
 | A.8.14 | Redundancy of processing facilities | 1 Partial | Multi-region failover in progress (R-08) | Not complete or tested. Finish critical services first. | P2 | L |
-| A.8.15 | Logging | 1 Partial | Authentication events logged | Role changes and database connections not logged (V-41, V-42). Add them. | P1 | M |
+| A.8.15 | Logging | 1 Partial | Authentication events logged | Database connections not logged (V-42). Add them. Role changes (V-41) are now logged. | P1 | M |
 | A.8.16 | Monitoring activities | 2 Mostly | Detection rules for sign-in and admin activity | Money movement and data export not covered. Extend the rules. | P2 | M |
 | A.8.17 | Clock synchronisation | 1 Partial | AWS time service available | Not documented. Record the time source for all logs. | P3 | S |
 | A.8.18 | Use of privileged utility programs | 0 Missing | None | List database and admin tools and restrict who can run them. | P3 | S |

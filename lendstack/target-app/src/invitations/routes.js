@@ -33,7 +33,7 @@ router.post('/', requireAuth, attachTenant, wrap(async (req, res) => {
   }
 
   log({ sourcetype: 'lendstack:admin', event: 'invitation.created',
-        tenant_id: req.user.tenant_id, actor_id: req.user.id,
+        tenant_id: req.user.tenant_id, actor_id: req.user.id, actor_ip: req.ip,
         invitation_id: invitation.id, role, outcome: 'ok' });
   res.status(201).json({ invitation });
 }));

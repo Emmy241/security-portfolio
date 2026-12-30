@@ -1,0 +1,27 @@
+2472 packets, 1236 queries, 848 NXDOMAIN, 10.0 minutes
+
+client          domain             queries  unique  peak/min  longest  entropy
+192.168.56.102  tunnel.example         836     836       150       48     4.33  <-- suspicious
+192.168.56.101  news.example            32       1         7        3     0.00
+192.168.56.101  cdn.example             29       1         5       40     3.97
+192.168.56.102  vendor.example          26       1         6        4     2.00
+192.168.56.103  news.example            25       1         5        3     0.00
+192.168.56.102  news.example            23       1         8        3     0.00
+192.168.56.104  payments.example        22       1         5        3     1.58
+192.168.56.104  cdn.example             22       1         4       40     3.97
+192.168.56.104  office.example          22       1         5        4     2.00
+192.168.56.103  vendor.example          21       1         5        4     2.00
+192.168.56.102  cdn.example             21       1         4       40     3.97
+192.168.56.102  office.example          20       1         3        4     2.00
+192.168.56.101  payments.example        19       1         4        3     1.58
+192.168.56.104  news.example            19       1         4        3     0.00
+192.168.56.103  cdn.example             17       1         5       40     3.97
+192.168.56.104  vendor.example          17       1         4        4     2.00
+192.168.56.103  payments.example        15       1         5        3     1.58
+192.168.56.101  vendor.example          15       1         3        4     2.00
+192.168.56.103  office.example          13       1         4        4     2.00
+192.168.56.102  payments.example        11       1         3        3     1.58
+192.168.56.101  office.example          11       1         3        4     2.00
+
+192.168.56.102 -> tunnel.example: 25072 bytes decoded
+starts with: INV-00000,79756,open;INV-00001,21869,open;INV-00002,97569,op

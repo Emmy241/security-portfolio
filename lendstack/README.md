@@ -51,6 +51,7 @@ Then follow `lendstack/README.md` on that branch. Its setup is different.
 |---|---|
 | Add a user | An owner calls `POST /api/v1/invitations` with `email` and `role`. The person calls `POST /api/v1/auth/register` with `invitation_token` and `password` (12 characters or more) |
 | Stay signed in | Access tokens last 15 minutes. `POST /api/v1/auth/refresh` returns a new access token **and** a new refresh token. Each refresh token works once |
+| Change a role | An owner calls `PATCH /api/v1/admin/users/:id/role` with `role` |
 | Sign out | `POST /api/v1/auth/logout` ends every session of that user |
 | Create a transfer | Send an `Idempotency-Key` header. Repeating the request with the same key returns the first transfer |
 | Register a webhook | The URL must be http or https and resolve to public addresses only |
@@ -80,6 +81,7 @@ Then follow `lendstack/README.md` on that branch. Its setup is different.
 | [V-31](../projects/01-saas-architecture/findings/v31-files-no-tenant-isolation.md) | Files have no tenant | Fixed | Open until its migrations are applied |
 | [V-32](../projects/01-saas-architecture/findings/v32-admin-export-bypasses-tenant-middleware.md) | Export returns every tenant | Fixed | Fixed in the code |
 | [V-33](../projects/01-saas-architecture/findings/v33-no-maker-checker-on-transfers.md) | Users can approve their own transfers | Fixed | Fixed in the code |
+| V-41 | Role changes not audited or logged | Fixed | Open: no role-change feature |
 
 **Still open on both branches**
 
@@ -88,7 +90,6 @@ Then follow `lendstack/README.md` on that branch. Its setup is different.
 | V-34, card data sent to an LLM | LendStack has no LLM feature, so there is nothing to fix yet |
 | V-35, used for two different topics in the docs | The sign-in side effect of V-30 is fixed by migration 002. The fair-lending analysis was never built |
 | V-40, some failed sign-ins logged without a user or tenant | Not addressed. Unknown emails have neither |
-| V-41, role changes not logged | There is no role-change endpoint. Invitations, which grant roles, are written to `audit_log` |
 | V-42, database connections not logged | Needs a database setting. Not addressed |
 
 ## Run the tests

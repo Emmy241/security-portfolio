@@ -96,7 +96,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 |---|---|---|---|---|
 | **S**poofing | Assume another tenant's identity via stolen token | V-01 (Client↔API) makes this trivial — but even with valid token, cross-tenant read is the actual exploit | Critical | ✅ V-01 fixed (#4) |
 | **T**ampering | Modify another tenant's rows | **V-30** — RLS bypass permits `UPDATE invoices` on any tenant's rows | Critical | ✅ Fixed via migration 001 |
-| **R**epudiation | Cross-tenant actions not attributed | **V-41** — role changes not audited; cross-tenant writes not distinguishable from legit reads in logs | High | Planned (M4) |
+| **R**epudiation | Cross-tenant actions not attributed | **V-41** — role changes not audited; cross-tenant writes not distinguishable from legit reads in logs | High | Role changes fixed on `main`; the rest is planned |
 | **I**nformation Disclosure | Read another tenant's invoices, files, loan applications | **V-10**, **V-30**, **V-31**, **V-32** — every tenant-scoped table leaks | Critical (V-30), High (V-10/V-31/V-32) | ✅ All four fixed via migrations 001 + 004 + code |
 | **D**enial of Service | Not directly a cross-tenant issue; same-tenant DoS via V-16 | — | — | — |
 | **E**levation of Privilege | Use cross-tenant read to impersonate another tenant's owner | Implied by V-30 — if you can read all rows, you can read every tenant's `users` table, then forge a JWT for any of them | Critical | ✅ Fixed via migration 001 |
@@ -161,7 +161,7 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 **Controls absent or broken:**
 - **V-11** — `POST /auth/register` accepts `role` from request body
 - **V-33** — self-approval on transfers: `created_by` and `approved_by` can be the same user
-- **V-41** — role changes not audited (when role-change endpoint is built in M4, it should emit an event)
+- **V-41** — role changes not audited (fixed on `main`)
 - No maker-checker enforcement for any transfer type beyond the schema columns
 
 ### STRIDE analysis
@@ -169,14 +169,14 @@ Not a numbered boundary, but crossing all of them: **authentication**. Which ide
 | Threat | Description | Finding | Severity | Mitigation status |
 |---|---|---|---|---|
 | **S**poofing | Claim another role via mass assignment | **V-11** — `role` from request body at registration | High | ✅ Fixed: the invitation sets the role |
-| **T**ampering | Modify own or others' role without authorization | **V-11** (above); role-change route planned for M4 with V-41 logging requirement | High | ✅ V-11 fixed; no role-change route exists |
-| **R**epudiation | Role change with no audit trail | **V-41** — `role.changed` event not emitted (route not built; requirement documented as #3's prerequisite) | High | Planned |
+| **T**ampering | Modify own or others' role without authorization | **V-11** (above); role-change route added with V-41 | High | ✅ V-11 fixed; only owners can change roles, and not their own |
+| **R**epudiation | Role change with no audit trail | **V-41** — `role.changed` event not emitted | High | ✅ Fixed on `main` |
 | **I**nformation Disclosure | See another role's data (e.g., analyst sees owner-only exports) | Export is `requireRole('owner')` — correct at the gate, but **V-32** bypasses the *tenant* check; role gate itself works | — | ✅ (gate is correct; tenant check is boundary 2) |
 | **D**enial of Service | — | Not applicable | — | — |
 | **E**levation of Privilege | Approve own financial transfers | **V-33** — no maker-checker; `created_by == approved_by` succeeds | Critical | ✅ Fixed via migration 003 + app check |
 
 **Findings on this boundary:** V-11, V-33, V-41
-**Fixes applied:** V-33 fixed (migration 003 + `approveTransfer` code + audit event). V-11 fixed under #2. V-41 is open.
+**Fixes applied:** V-33 fixed (migration 003 + `approveTransfer` code + audit event). V-11 fixed under #2. V-41 is fixed: role changes are audited and logged.
 
 **Why this boundary matters as much as boundary 2:** Cross-tenant leaks are external; maker-checker failures are internal. In a lending platform, the internal threat — a single insider moving money — is at least as serious as a cross-tenant read. It's the failure mode that regulators care about most (segregation of duties), and it's the finding that most directly maps to compliance requirements in the eventual compliance overlay.
 

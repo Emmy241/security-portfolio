@@ -1,0 +1,47 @@
+{
+  "events": 2313,
+  "rules": {
+    "T1110.001 brute force v1": {
+      "alerts": 29,
+      "true": 7,
+      "false": 22,
+      "attacks_planted": 7,
+      "attacks_caught": 7
+    },
+    "T1110.001 brute force v2": {
+      "alerts": 7,
+      "true": 6,
+      "false": 1,
+      "attacks_planted": 7,
+      "attacks_caught": 6
+    },
+    "T1110.003 spraying v1": {
+      "alerts": 12,
+      "true": 4,
+      "false": 8,
+      "attacks_planted": 5,
+      "attacks_caught": 4
+    },
+    "T1110.003 spraying v2": {
+      "alerts": 6,
+      "true": 4,
+      "false": 2,
+      "attacks_planted": 5,
+      "attacks_caught": 4
+    },
+    "T1078 valid account v1": {
+      "alerts": 36,
+      "true": 5,
+      "false": 31,
+      "attacks_planted": 5,
+      "attacks_caught": 5
+    },
+    "T1078 valid account v2": {
+      "alerts": 5,
+      "true": 4,
+      "false": 1,
+      "attacks_planted": 5,
+      "attacks_caught": 4
+    }
+  }
+}

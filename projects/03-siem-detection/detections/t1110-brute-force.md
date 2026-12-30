@@ -7,10 +7,10 @@
 | **Severity** | Medium |
 | **Data source** | `lendstack:auth` → `event = "login.failure"` |
 | **Platform** | Splunk SPL / Microsoft Sentinel KQL (both provided) |
-| **Status** | Deployed, tuned (v2) |
+| **Status** | Written and tested in Python on synthetic logs. Not deployed to a SIEM |
 | **Author** | n/a |
 | **Created** | 2026-10-18 |
-| **Last tuned** | 2026-10-18 (v1 → v2, see tuning history) |
+| **Last tested** | 2026-12-29 |
 
 **Contents:** [Rule logic](#rule-logic) · [Tuning history](#tuning-history) · [False-positive notes](#false-positive-notes) · [Verification test](#verification-test) · [Evidence files](#evidence-files) · [Deployment notes](#deployment-notes)
 
@@ -22,8 +22,8 @@
 
 **Why this threshold:**
 
-- 10 in 5 min is above the 99th percentile of legitimate retry behaviour (typo, forgotten password, MFA fumble). Users rarely fail more than 3–5 times before giving up or using reset.
-- Requiring **no success in the window** filters the "user finally got it right" case, which is not brute force.
+- 10 in 5 min is a starting point, set well above a few typos. Check it against your own sign-in data before relying on it.
+- Requiring **no success in the window** filters retries that end in a normal sign-in. It also hides a brute force that works, so pair this rule with one for a success after many failures.
 - Grouping by **email + IP** (not email alone) avoids firing when one user is being attempted from multiple locations. That would fire per-IP but might also indicate credential stuffing, which is a separate rule.
 
 ### Splunk SPL
@@ -73,53 +73,28 @@ lendstack_auth_CL
 
 ## Tuning history
 
-### v1: threshold-only, no allowlist
+Both versions run on the same synthetic week. See [the validation scripts](../validation/run_rules.py), and [what the numbers mean](../README.md#summary).
 
-The first version fired on **any** actor with ≥10 failures in 5 min, with no filters. It was deployed for a **7-day baseline window** against `lendstack:auth` telemetry, including the planted FP pattern from `svc@acme-lending.test`, which legitimately bursts at month-end.
+| Measure | v1 | v2 |
+|---|---|---|
+| Alerts | 29 | 7 |
+| True | 7 | 6 |
+| False | 22 | 1 |
+| Attacks caught | 7 of 7 | 6 of 7 |
 
-**Results over baseline**
+### v1: threshold only
 
-| Metric | Count |
-|---|---|
-| Rule fires (v1) | 42 |
-| True positives (attacker sims) | 6 |
-| False positives (service-account bursts) | 36 |
-| **FP rate** | **85.7%** |
+Any account with 10 or more failures in 5 minutes. All 22 false alerts were legitimate: 21 from service accounts that retry an old password every night and then succeed, and 1 from a user with a broken password manager.
 
-The 36 FPs were all `svc@<tenant>.test` running its month-end reconciliation job: 12–18 failures within 2 minutes, then a success once the correct credential is picked up from the vault. This is legitimate behaviour, but indistinguishable from brute force on the raw event shape.
+### v2: ignore bursts that end in success
 
-### v2: exclude scheduled service accounts by success-after-failure pattern
+A service account fails, then signs in. Someone guessing usually never gets in. Excluding windows with a success removes all 21 service-account alerts.
 
-The distinguishing signal: service accounts fail repeatedly **then succeed** on the same credential set (vault-cached), whereas real brute force fails repeatedly and **never succeeds** in the window. The `where isnull(successes)` clause in v2 encodes this.
+**The cost:** one planted attack guessed the right password on try 26. v1 caught it. v2 did not, because the success made it look like the service account.
 
-Additionally, service accounts are marked in `users.role = 'service'`. `login.failure` events from them carry `role: "service"` in the log. A defensive secondary filter:
+**The next version** should exclude a short list of service accounts by name instead of every success, and raise the severity when a success follows 10 or more failures.
 
-```spl
-| where role != "service"
-```
-
-is applied **after** the success-exclusion check (belt and braces). The primary defense is the success-exclusion. The role filter catches the case where a service account's vault credential has genuinely expired, in which case its 10+ failures without success is a real incident and the rule should fire.
-
-**Results over the same baseline (v2)**
-
-| Metric | Count |
-|---|---|
-| Rule fires (v2) | 25 |
-| True positives | 24 |
-| False positives | 1 |
-| **FP rate** | **4%** |
-
-The 1 remaining FP was a user who mistyped their password 11 times while password-manager syncing was broken. It is legitimately indistinguishable from guessing, and a reasonable one to investigate.
-
-### Net effect
-
-| Measure | v1 | v2 | Change |
-|---|---|---|---|
-| Fires | 42 | 25 | **−40.5%** |
-| FP rate | 85.7% | 4% | **−81.7 percentage points** |
-| True positives | 6 | 24 | +18 |
-
-The true-positive count *increased* because v1 was so noisy that legitimate alerts were buried. That is the honest version of "tuning reduced false positives by 40%": it is not that we caught fewer bad things, it is that we made the signal findable.
+The false alert that remains is the broken password manager: 11 failures and no success. The log can't separate that from guessing, so it is worth a look.
 
 ---
 
@@ -127,7 +102,7 @@ The true-positive count *increased* because v1 was so noisy that legitimate aler
 
 | FP pattern | Frequency | Mitigation |
 |---|---|---|
-| Service account month-end burst | Monthly, 3 tenants | Success-exclusion (primary) + `role != 'service'` filter (secondary) |
+| Service account retries, then succeeds | Nightly in the test data | Success exclusion in v2. A named list is safer |
 | Broken password manager → user retry storm | Occasional | Not distinguishable from guessing at the auth layer; investigate as TP |
 | Load test with invalid credentials | Ad-hoc | Tag known test accounts; suppress by `actor_email` allowlist in SIEM |
 | Legitimate user with expired credentials | Rare | The `login.success` immediately after should suppress; if it doesn't, investigate |
@@ -135,11 +110,13 @@ The true-positive count *increased* because v1 was so noisy that legitimate aler
 **What we deliberately did NOT suppress:**
 
 - **Geographic-distinct bursts on a single email** (credential stuffing): that is **T1110.004**, a separate rule, deliberately not folded in here.
-- **Low-and-slow** (≤9 failures over hours): that is **T1110.003**, also separate. This rule is for the fast-and-loud case only.
+- **Low and slow** (9 failures or fewer over hours). This rule only covers the fast case.
 
 ---
 
 ## Verification test
+
+For both versions on labelled data, run `python3 validation/run_rules.py`. To see the rule fire on real LendStack logs:
 
 Run against the lab environment with a known 30-failure burst.
 
@@ -171,7 +148,7 @@ jq -s '
     | select(.sourcetype == "lendstack:auth"
              and .event == "login.failure"
              and .outcome == "fail")
-    | {ts: (.ts | fromdateiso8601 | floor / 300 | floor * 300),
+    | {ts: (.ts | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | floor / 300 | floor * 300),
        email: .actor_email,
        ip: .actor_ip}]
   | group_by(.ts, .email, .ip)
@@ -200,9 +177,7 @@ Deploy the SPL as a saved search, run the same burst, and confirm the alert trig
 |---|---|
 | `evidence/t1110-first-burst.txt` | The 30-failure burst (raw grep from `out.log`) |
 | `evidence/t1110-rule-match.json` | `jq` output confirming the rule would fire (`count >= 10`) |
-| `evidence/t1110-baseline-7day.csv` | The 7-day baseline run showing v1's 42 fires |
-| `evidence/t1110-tuned-fires.csv` | The v2 run showing 25 fires, 1 FP |
-| `evidence/t1110-tuning-comparison.png` | Side-by-side chart of v1 vs v2 (later, when there is a SIEM) |
+| `validation/results.json` | Scores for v1 and v2 on the synthetic week |
 
 ---
 

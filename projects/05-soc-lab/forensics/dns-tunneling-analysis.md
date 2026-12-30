@@ -1,48 +1,55 @@
-# Forensic Analysis: DNS Tunneling (C2 Exfiltration)
+# DNS Tunnelling Analysis
 
 | Field | Value |
 |---|---|
-| **Artifact** | dns-exfil.pcap |
-| **Analyst** | Security Lead |
-| **Tools** | Wireshark, tshark, Python (scapy) |
-| **Verdict** | Confirmed Data Exfiltration |
+| **Capture** | [`dns-exfil.pcap`](dns-exfil.pcap), 2,472 packets over 10 minutes |
+| **Source** | Synthetic. Made by [`make_pcap.py`](make_pcap.py), not recorded from a real network |
+| **Tools** | [`analyze_dns.py`](analyze_dns.py) (Python standard library). The file also opens in Wireshark |
+| **Finding** | One host, 192.168.56.102, sends data out inside DNS lookups for `tunnel.example` |
 
-## 1. Executive Summary
+## The question
 
-A packet capture (PCAP) was taken from the DMZ firewall during a suspected incident. Analysis revealed a compromised Linux server (192.168.56.102) communicating with an attacker-controlled domain (exfil.evil-c2.com). The attacker bypassed traditional DLP and firewall blocks by tunneling data out through DNS queries (Port 53 UDP), which is almost always allowed outbound.
+DNS is almost always allowed out of a network, so attackers can hide data in the names they look up. Can you find that traffic among ordinary lookups, and show what left?
 
-## 2. Initial Triage (Wireshark Statistics)
+## What the capture shows
 
-- **Protocol Hierarchy:** 94% of the traffic is DNS.
-- **DNS Stats:** 
-  - Total DNS Queries: 14,532 over 10 minutes.
-  - NXDOMAIN Responses: 14,530. (The attacker's authoritative DNS server is returning NXDOMAIN because it only needs to read the request; it doesn't need to respond with an A record).
-- **Top Talkers:** 192.168.56.102 generating traffic to 8.8.8.8 (Google DNS) resolving *.exfil.evil-c2.com.
+Run `python3 analyze_dns.py`. The full output is in [`dns-exfil-results.txt`](dns-exfil-results.txt).
 
-## 3. Packet-Level Analysis (IOCs)
+- 1,236 queries, and 848 of them got a "no such domain" answer (NXDOMAIN).
+- One client and domain pair stands out:
 
-Filtering for the malicious domain reveals the exfiltration technique:
+| | Suspicious pair | Busiest ordinary pair |
+|---|---|---|
+| Client | 192.168.56.102 | 192.168.56.101 |
+| Domain | `tunnel.example` | `news.example` |
+| Queries | 836 | 32 |
+| Different names | 836 (never repeats) | 1 |
+| Busiest minute | 150 | 7 |
+| Longest first label | 48 characters | 3 characters |
 
-tshark -r dns-exfil.pcap -Y "dns.qry.name contains evil-c2.com" -T fields -e frame.time -e ip.src -e dns.qry.name
+## Why one signal is not enough
 
-**Sample Output:**
-2026-10-30 14:00:01  192.168.56.102  aGVsbG8gd29ybGQ.exfil.evil-c2.com
-2026-10-30 14:00:02  192.168.56.102  c2VjcmV0IGRhdGE.exfil.evil-c2.com
-2026-10-30 14:00:03  192.168.56.102  aW52b2ljZSBudW1iZXM.exfil.evil-c2.com
+The capture includes a harmless content-delivery name with a 40-character random-looking label. A rule based on length or randomness alone would flag it. It repeats the same name and is rarely looked up, so the script needs all three signs together:
 
-### Decoding the Payload
+1. 100 or more queries a minute from one client to one domain
+2. More than 90% of the names are different
+3. A first label of 40 characters or more
 
-The subdomains are Base64 encoded. Decoding them reveals:
-- aGVsbG8gd29ybGQ -> hello world
-- c2VjcmV0IGRhdGE -> secret data
-- aW52b2ljZSBudW1iZXM -> invoice numbers
+Only the tunnel meets all three.
 
-The attacker is chunking a database dump into Base64 strings and prepending them to the C2 domain. 
+## What left
 
-## 4. Detection & Mitigation
+The first label of each name is Base32 text, and the second is a counter. Put back in order, they decode to 25,072 bytes of invoice records:
 
-- **Rule:** Detect DNS queries where the subdomain length is > 50 characters, or entropy is high, or the volume of queries to a single domain exceeds 100/min.
-- **Mitigation:** 
-  1. Block *.evil-c2.com at the DNS sinkhole.
-  2. Isolate 192.168.56.102 from the network.
-  3. Force internal DNS to use a proxy that logs all queries (like Cisco Umbrella or Pi-hole).
+```
+INV-00000,79756,open;INV-00001,21869,open;INV-00002,97569,op
+```
+
+The invoices are made up. In a real case, this step tells you which data to report as exposed.
+
+## Response
+
+1. Isolate 192.168.56.102 and keep a copy of its memory and disk.
+2. Block `tunnel.example` at the DNS resolver, and check whether any other host has looked it up.
+3. Make all hosts use the internal resolver, and log every query there.
+4. Alert on the three signs above. The limits fit this capture, so test them on your own traffic first.

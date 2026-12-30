@@ -79,3 +79,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/check-links.py
       - run: python3 scripts/check-cvss.py
+      - name: Detection rule results
+        run: python3 projects/03-siem-detection/validation/run_rules.py --check
+      - name: DNS capture and analysis can be reproduced
+        run: |
+          cd projects/05-soc-lab/forensics
+          python3 make_pcap.py
+          python3 analyze_dns.py | diff - dns-exfil-results.txt
+          git diff --exit-code .

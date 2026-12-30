@@ -15,7 +15,7 @@ A startup building a fintech platform (like LendStack) needs ISO 27001 certifica
 1. Spending $50k on consultants who deliver a 400-page "binder" that nobody in engineering reads.
 2. Copy-pasting templates from the internet that don't actually reflect how the business operates.
 
-**This toolkit takes a third approach.** It is a complete, audit-ready ISMS package built from a blank page, specifically designed to be *usable by engineers and founders*, not just impressive to auditors. Every document features clear ownership, review dates, and plain-language procedures that a non-security team can actually follow day-to-day.
+**This toolkit takes a third approach.** It is a starter ISMS package built from a blank page and designed to be *usable by engineers and founders*. It is not audit-ready: its own [gap assessment](procedures/gap-assessment.md) scores the fictional company at 41%. Every document features clear ownership, review dates, and plain-language procedures that a non-security team can actually follow day-to-day.
 
 ## Methodology: Usable, Not Just Compliant
 

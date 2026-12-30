@@ -157,7 +157,7 @@ app.post('/api/v1/transfers', requireAuth, attachTenant, wrap(async (req, res) =
 
   if (result.created) {
     log({ sourcetype: 'lendstack:money', event: 'transfer.created',
-          tenant_id: req.user.tenant_id, actor_id: req.user.id,
+          tenant_id: req.user.tenant_id, actor_id: req.user.id, actor_ip: req.ip,
           transfer_id: result.transfer.id, amount_cents, outcome: 'ok' });
   }
   res.status(result.created ? 201 : 200).json({ transfer: result.transfer });
@@ -170,7 +170,7 @@ app.post('/api/v1/transfers/:id/approve', requireAuth, attachTenant, wrap(async 
   if (result.error === 'not_pending') return res.status(409).json({ error: 'not_pending' });
   if (result.error === 'self_approval_denied') return res.status(403).json({ error: 'self_approval_denied' });
   log({ sourcetype: 'lendstack:money', event: 'transfer.approved',
-        tenant_id: req.user.tenant_id, actor_id: req.user.id,
+        tenant_id: req.user.tenant_id, actor_id: req.user.id, actor_ip: req.ip,
         transfer_id: req.params.id, outcome: 'ok' });
   res.status(204).end();
 }));

@@ -31,7 +31,7 @@ Multi-tenant SaaS platforms fail in a specific, well-documented pattern: the ten
 In a fintech/lending platform, the consequences extend beyond confidentiality:
 
 - **Cross-tenant reads** (V-30, V-31, V-32) leak another tenant's customers, invoices, and — via `storage_path` disclosure — the layout of the on-disk file store.
-- **Self-approved money movements** (V-33) violate segregation of duties, a control that PCI DSS 6.4.2, GLBA 314.4(c), SOX ITGC, and ISO 27001:2022 A.5.3 all require. In a lending platform, this isn't a compliance formality — it's the control that turns a single malicious insider into a two-person conspiracy.
+- **Self-approved money movements** (V-33) violate segregation of duties, a control that SOX ITGC and ISO 27001:2022 A.5.3 expect, and that supports GLBA 314.4(c) access controls. In a lending platform, this isn't a compliance formality — it's the control that turns a single malicious insider into a two-person conspiracy.
 
 The problem this project addresses: **can I demonstrate that a platform claiming tenant isolation and financial controls doesn't actually have them, and prove it with the same rigor that would be expected of an architecture review — threat model, STRIDE per boundary, compliance overlay, and CI enforcement — rather than a list of bugs?**
 
@@ -49,7 +49,7 @@ The methodology follows five principles. Each is a choice, and each is defensibl
 
 3. **Remediate at the layer where the finding lives, and enforce it in CI.** V-31 is a schema problem — the fix is an `ALTER TABLE`, not a code change. V-32 is a code-pattern problem — the fix is a lint rule that fails the build on `req.pool.query` in repositories, not just a one-line patch. Every finding names its CI-level remediation, not just its code-level fix.
 
-4. **Compliance mapping is a control check, not a checklist.** Each finding maps to specific compliance requirements — not "this relates to PCI" but "this violates PCI DSS 6.4.2, which requires X, and here's the specific control gap." See [`compliance-overlay.md`](compliance-overlay.md) for the full mapping.
+4. **Compliance mapping is a control check, not a checklist.** Each finding maps to specific compliance requirements — not "this relates to PCI" but "this breaks PCI DSS 7.2.1, which requires X, and here's the specific control gap." See [`compliance-overlay.md`](compliance-overlay.md) for the full mapping.
 
 5. **Fixes are versioned migrations.** On `main`, `docker compose up` applies them before the API starts. On `vulnerable`, they are applied by hand, so the database can be seen before and after.
 
@@ -89,7 +89,7 @@ LendStack has [six trust boundaries](threat-model.md), each analyzed with STRIDE
 | 1 | Client ↔ API | V-01, V-03, V-04, V-08, V-11, V-16, V-20 | ✅ All fixed, under #2 and #4 |
 | 2 | Tenant ↔ Tenant | **V-10, V-30, V-31, V-32** | ✅ All fixed |
 | 3 | Application ↔ Database | V-30, V-31, V-42 | ✅ V-30, V-31 fixed; V-42 open |
-| 4 | User ↔ Role | V-11, **V-33**, V-41 | ✅ V-11, V-33 fixed; V-41 open |
+| 4 | User ↔ Role | V-11, **V-33**, V-41 | ✅ V-11, V-33 and V-41 fixed |
 | 5 | Application ↔ External Services | V-14, V-34 | ✅ V-14 fixed; V-34 has no code yet |
 | 6 | Operator ↔ Production | V-06, V-35, V-42 | ⚠️ V-06 fixed except Git history; V-42 open |
 
@@ -103,7 +103,7 @@ Full STRIDE analysis per boundary, plus the "what the boundaries reveal" narrati
 
 The four findings map to specific regulatory controls across PCI DSS 4.0, GLBA Safeguards Rule, SOX ITGC, and ISO 27001:2022. The full control-by-control mapping is in [`compliance-overlay.md`](compliance-overlay.md).
 
-**The strongest compliance story** is V-33 / ISO 27001 A.5.3 (segregation of duties). The control isn't subtle — ISO 27002:2022 states segregation of duties "should be used to reduce the risk of fraud and error by requiring two people to complete a task." LendStack's transfer flow has the exact task and the exact gap. The fix (migration 003 + DB constraint) directly satisfies the ISO control.
+**The strongest compliance story** is V-33 / ISO 27001 A.5.3 (segregation of duties). The control asks for conflicting duties to be split between people. LendStack's transfer flow has the exact task and the exact gap. The fix (migration 003 + DB constraint) directly satisfies the ISO control.
 
 **The compliance overlay is not a checklist** — it names which controls are technically addressable (and fixed), which are still open or not built (V-34, V-41, V-42), and which are organizational (Qualified Individual, IR plan, audit review process) and therefore out of technical scope. That honesty is the point.
 
@@ -203,7 +203,7 @@ These are the meta-observations the finding set demonstrates. They're worth stat
 | Regression tests and CI workflow | ✅ Complete | [`architecture.test.js`](../../lendstack/target-app/test/architecture.test.js), [`ci.yml`](../../.github/workflows/ci.yml) |
 | Threat model, STRIDE, compliance overlay | ✅ Complete | [`threat-model.md`](threat-model.md), [`compliance-overlay.md`](compliance-overlay.md) |
 | V-34 — cardholder data in LLM path | Not started | LendStack has no LLM feature, so there is nothing to test or fix |
-| V-41 — role changes not audited | Open | There is no role-change endpoint. Invitations, which now grant roles, are written to `audit_log` |
+| V-41 — role changes not audited | Fixed | `PATCH /api/v1/admin/users/:id/role` writes to `audit_log` and the log. Tests named `V-41` |
 | V-42 — database connections not logged | Open | Needs `log_connections` in the database configuration |
 
 ---

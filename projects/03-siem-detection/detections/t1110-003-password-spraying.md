@@ -7,12 +7,12 @@
 | **Severity** | High |
 | **Data source** | `lendstack:auth` → `event = "login.failure"` |
 | **Platform** | Splunk SPL / Microsoft Sentinel KQL (both provided) |
-| **Status** | Deployed, tuned (v2) |
+| **Status** | Written and tested in Python on synthetic logs. Not deployed to a SIEM |
 | **Author** | n/a |
 | **Created** | 2026-10-18 |
-| **Last tuned** | 2026-10-18 (see tuning history) |
+| **Last tested** | 2026-12-29 |
 
-**Contents:** [Rule logic](#rule-logic) · [Tuning history](#tuning-history) · [False-positive notes](#false-positive-notes) · [Verification test](#verification-test) · [Deployment notes](#deployment-notes) · [Related rules](#related-rules) · [The bigger point](#the-bigger-point)
+**Contents:** [Rule logic](#rule-logic) · [Tuning history](#tuning-history) · [False-positive notes](#false-positive-notes) · [Validation](#validation) · [Deployment notes](#deployment-notes) · [Related rules](#related-rules) · [The bigger point](#the-bigger-point)
 
 ---
 
@@ -73,68 +73,27 @@ lendstack_auth_CL
 
 ## Tuning history
 
-### v1: distinct-email count only, no per-email cap
+Both versions run on the same synthetic week. See [the validation scripts](../validation/run_rules.py), and [what the numbers mean](../README.md#summary).
 
-The first version fired on ≥ 15 distinct `actor_email` values from one IP within 10 min, with no other filter. It was deployed for a 7-day baseline.
-
-**Results over baseline**
-
-| Metric | Count |
-|---|---|
-| Rule fires (v1) | 52 |
-| True positives (planted attacker sim) | 5 |
-| False positives | 47 |
-| **FP rate** | **90.4%** |
-
-**FP breakdown**
-
-| Source | Fires | Pattern |
+| Measure | v1 | v2 |
 |---|---|---|
-| `acme-lending` corporate NAT | 38 | A deliberate password-sync breakage during baseline: 20 employees behind one office IP, each failing the auth endpoint multiple times over ~30 minutes. Every 10-min bucket generated a fire. |
-| `beta-credit` conference WiFi | 6 | An offsite where 18 attendees from the same tenant all arrived and mistyped their password within 45 min. |
-| Load-testing artifacts | 3 | The seed's `svc` account pattern generating parallel failures under different test emails. |
+| Alerts | 12 | 6 |
+| True | 4 | 4 |
+| False | 8 | 2 |
+| Attacks caught | 4 of 5 | 4 of 5 |
 
-The 5 TPs were a sprayed `Spring2024!` password against 20 fake user emails from `203.0.113.45`.
+### v1: count accounts only
 
-**Diagnosis:** the rule measured **many failures from one IP** but did not distinguish *"each email tried once"* (spray) from *"few emails tried many times"* (broken SSO / shared NAT outage). That distinction is exactly what separates the attacker's behavior from a legitimate incident.
+15 or more accounts failing from one address in 10 minutes. The 8 false alerts were an hour-long password outage at one office (6 windows) and two shared Wi-Fi events.
 
-### v2: add `avg_per_email ≤ 2.0` filter
+### v2: few failures per account
 
-The attack shapes:
+A spray tries each account once or twice. In an outage, people keep retrying. Requiring an average of 2.0 failures or fewer per account removes all 6 outage alerts and keeps every attack v1 caught.
 
-- **Spray:** 20 distinct emails, 20 failures → avg = **1.0**
-- **Corporate SSO outage:** 20 distinct emails, 380 failures → avg = **19.0**
+### What is left
 
-The cap at 2.0 separates them cleanly. An attacker who retries each email twice still passes; an office outage with even a modest 3 retries per user fails.
-
-**Results over the same baseline (v2)**
-
-| Metric | Count |
-|---|---|
-| Rule fires (v2) | 8 |
-| True positives | 4 |
-| False positives | 4 |
-| **FP rate** | **50%** |
-
-The 4 remaining FPs were the `beta-credit` conference WiFi events, where 18 attendees arrived within a 2-minute span, each failing **once** before succeeding on a second attempt. From the log's perspective, that is *indistinguishable* from a spray: 18 distinct emails, 1 failure each, one IP, ten minutes.
-
-That is the residual FP rate of password-spray detection, and it is honest to state it: **~50% is close to the floor for this detection using only auth logs.** The only real discriminator is a **success**: spray attackers usually crack at least one account. The conference attendees each succeeded individually seconds later, which is not the same signal.
-
-The 5 TPs became 4 because one v1 TP (part of the 20-email spray) fell into a bucket straddling the 10-min boundary and landed under the threshold. This is documented here rather than re-tuned to force it back to 5.
-
-### Net effect
-
-| Measure | v1 | v2 | Change |
-|---|---|---|---|
-| Fires | 52 | 8 | **−84.6%** |
-| FP rate | 90.4% | 50% | **−40.4 percentage points** |
-| True positives | 5 | 4 | 4 of 5 retained (one lost to bucket straddle) |
-
-### v3 (planned, not implemented): asset-inventory correlation
-
-The 4 remaining FPs are all shared-NAT events from **known customer office IPs**. A v3 rule would suppress when `actor_ip` matches an entry in a maintained `customer_office_ips.csv` lookup **and** all `actor_email` values are from the same tenant, because a spray typically crosses tenants (an attacker has no reason to limit scope).
-
-This is deferred because it requires building the asset-inventory lookup, which is out of scope for the current lab. It is documented here so the reviewer knows the gap was seen.
+- **2 false alerts:** 18 people joining the same Wi-Fi and each mistyping once. In sign-in logs alone, that looks the same as a spray. A list of known office addresses would help.
+- **1 missed attack:** a spray of 28 accounts that crossed a window boundary, 14 on each side. Both versions miss it. A sliding window would catch it.
 
 ---
 
@@ -142,7 +101,7 @@ This is deferred because it requires building the asset-inventory lookup, which 
 
 | FP pattern | Frequency | Mitigation |
 |---|---|---|
-| Office-wide SSO outage at shared NAT | Occasional | **v2's `avg_per_email ≤ 2.0` filter** suppresses the retry-heavy case (avg ≥ 5). Does not suppress one-shot failures. |
+| Office-wide SSO outage at shared NAT | Occasional | **v2's `avg_per_email ≤ 2.0` filter** suppresses the retry-heavy case. Does not suppress one-shot failures. |
 | Conference WiFi with N one-shot failures | Occasional | Not distinguishable without asset inventory. **Accept, investigate, and correlate with on-site events.** |
 | Load-testing or seeded test accounts | Ad-hoc | Tag test accounts; add to SIEM suppression list. Do not add to `role='service'` (that suppresses a real T1110 case for service-account compromise). |
 
@@ -153,106 +112,13 @@ This is deferred because it requires building the asset-inventory lookup, which 
 
 ---
 
-## Verification test
-
-Simulate a spray against 20 distinct emails:
+## Validation
 
 ```bash
-# Spray from a single "attacker" IP with a common reused password
-for i in $(seq 1 20); do
-  curl -s -o /dev/null -X POST localhost:3000/api/v1/auth/login \
-    -H 'content-type: application/json' \
-    -H 'X-Forwarded-For: 203.0.113.45' \
-    -d "{\"email\":\"user${i}@victim-org.test\",\"password\":\"Spring2024!\"}"
-done
+python3 ../validation/run_rules.py
 ```
 
-This produces 20 `login.failure` events for 20 distinct emails from one IP, avg 1.0 per email: the canonical spray shape.
-
-Confirm the events landed:
-
-```bash
-docker run --rm -v lendstack_fluent-out:/data alpine cat /data/out \
-  | grep '"event":"login.failure"' \
-  | grep '203.0.113.45' | wc -l
-# Expected: ≥ 20
-```
-
-### Validation without a live SIEM
-
-```bash
-docker run --rm -v lendstack_fluent-out:/data alpine cat /data/out > /tmp/out.log
-
-jq -s '
-  [.[]
-    | select(.sourcetype == "lendstack:auth"
-             and .event == "login.failure"
-             and .outcome == "fail")
-    | {window: (.ts | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | floor / 600 | floor * 600),
-       ip: .actor_ip,
-       email: .actor_email}]
-  | group_by(.window, .ip)
-  | map({
-      window: .[0].window,
-      ip: .[0].ip,
-      distinct_emails: (map(.email) | unique | length),
-      total_failures: length,
-      avg_per_email: ((length) / (map(.email) | unique | length))
-    })
-  | map(select(.distinct_emails >= 15 and .avg_per_email <= 2.0))
-' /tmp/out.log
-```
-
-**Expected:** an array with the spray bucket:
-
-```json
-[
-  {
-    "window": 1760802000,
-    "ip": "203.0.113.45",
-    "distinct_emails": 20,
-    "total_failures": 20,
-    "avg_per_email": 1
-  }
-]
-```
-
-Save the evidence:
-
-```bash
-jq -s '...' /tmp/out.log > ~/security-portfolio/projects/03-siem-detection/evidence/t1110-003-rule-match.json
-```
-
-### Prove the FP suppression (v1 vs v2 side by side)
-
-Generate a broken-SSO-shaped burst (many emails, many retries each):
-
-```bash
-for i in $(seq 1 18); do
-  for j in $(seq 1 5); do
-    curl -s -o /dev/null -X POST localhost:3000/api/v1/auth/login \
-      -H 'content-type: application/json' \
-      -H 'X-Forwarded-For: 198.51.100.10' \
-      -d "{\"email\":\"employee${i}@acme-lending.test\",\"password\":\"wrong\"}"
-  done
-done
-```
-
-That is 18 emails × 5 attempts = 90 failures from one IP. This should fire **v1** (18 distinct ≥ 15) but **not v2** (avg = 5.0 > 2.0).
-
-```bash
-docker run --rm -v lendstack_fluent-out:/data alpine cat /data/out > /tmp/out.log
-
-# v1 (no avg filter): should fire on both 203.0.113.45 AND 198.51.100.10
-# v2 (with avg filter): should fire only on 203.0.113.45
-```
-
-Save both outputs; the delta is the tuning story:
-
-```bash
-# Save v1 fires, v2 fires
-jq -s '...' /tmp/out.log > ~/security-portfolio/projects/03-siem-detection/evidence/t1110-003-v1-vs-v2-fires.json
-```
+This runs a Python version of the rule on labelled synthetic logs. It does not run the SPL or KQL.
 
 ---
 
@@ -284,4 +150,4 @@ T1110.001, T1078, and T1110.003 form a coherent **suspicious-authentication dete
 | T1110.003 | Many accounts, few failures | Horizontal (breadth) | `login.failure` |
 | T1078 | Suspicious successful login + follow-up | Success-based | `login.success` + `admin` / `money` |
 
-Together they cover three of the four ways an authentication event can be adversarial, and each has a distinct discriminating feature. This is what a maturing detection program looks like: not "detect brute force" but "detect the three distinct brute-force-adjacent behaviors, and know which one is firing when."
+Each covers a different shape of attack. Credential stuffing (T1110.004) is not covered.

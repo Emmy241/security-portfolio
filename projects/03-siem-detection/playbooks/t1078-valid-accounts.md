@@ -31,4 +31,4 @@
 
 ## 5. Post-Incident
 - Was this a phishing victim or an insider threat?
-- Review the V-41 fix (audit logging on role changes) — this is critical for investigating future T1078s.
+- Check `audit_log` for `role.changed` rows by this user (V-41, project #3).

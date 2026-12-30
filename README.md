@@ -35,15 +35,15 @@ Conducted a grey-box penetration test against LendStack. Found 6 vulnerabilities
 
 ### [3. SIEM Detection Engineering & Incident Response](./projects/03-siem-detection/)
 *Defensive Security*
-Built dual-platform detection rules (Splunk SPL and Sentinel KQL) mapped to MITRE ATT&CK. In the write-up, tuning cut false positives from 147 to 6 across three rules. Includes incident response playbooks and a Python IOC enrichment script that uses mocked threat intelligence.
+Built dual-platform detection rules (Splunk SPL and Sentinel KQL) mapped to MITRE ATT&CK. On a labelled synthetic dataset you can run yourself, tuning cut false alerts from 61 to 4 across three rules, and the write-up explains the attacks it still misses. Includes incident response playbooks. Not yet run in a live SIEM.
 
 ### [4. OAuth & JWT Security Review](./projects/04-oauth-jwt-review/)
 *Authentication Security*
 Audited LendStack's auth layer. Found 5 vulnerabilities including secrets committed to Git history, missing JWT signature verification, and lack of token revocation. All are fixed on `main`, except that the old secrets remain in Git history.
 
-### [5. Enterprise SOC Simulation & Threat Detection Lab](./projects/05-soc-lab/)
+### [5. SOC Lab: Detection, DNS Forensics and Alert Triage](./projects/05-soc-lab/)
 *SOC Operations & DFIR*
-Architected a simulated corporate network (Sysmon, Windows Event Logs, Auditd). Wrote detection rules for lateral movement (T1049), performed forensic analysis on a malicious PCAP (DNS tunneling), and documented a 42-alert triage log.
+Found DNS tunnelling in a synthetic packet capture, with scripts to repeat the analysis. Also includes a lateral movement rule (T1021.002) and a 42-alert triage exercise.
 
 ### [6. ISO 27001:2022 Implementation Toolkit](./projects/06-iso27001-toolkit/)
 *Governance, Risk & Compliance*
